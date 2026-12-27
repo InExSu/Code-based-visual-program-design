@@ -1,3 +1,6 @@
+> [!IMPORTANT]
+> **Development moved to [DRAKON Railway, Petri & Model Checker](https://github.com/InExSu/VSCode-DRAKON-Railway-Petri-Model-Checker).** The shared executor, interactive `.railway.json` viewer, trace and checking now live there. [Contract and agent skill](https://github.com/InExSu/VSCode-DRAKON-Railway-Petri-Model-Checker/tree/main/railway-programming). This repository preserves the historical v0.1 prototype.
+
 # Railway Programming
 
 [Русский](README.md) · [Model contract](docs/contract.md) · [Agent skill](skills/railway-programming/SKILL.md)

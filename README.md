@@ -1,3 +1,6 @@
+> [!IMPORTANT]
+> **Разработка перенесена:** [DRAKON Railway, Petri & Model Checker](https://github.com/InExSu/VSCode-DRAKON-Railway-Petri-Model-Checker) — общий исполнитель, интерактивный просмотр `.railway.json`, пошаговая трасса и анализ. [Документация и скилл](https://github.com/InExSu/VSCode-DRAKON-Railway-Petri-Model-Checker/tree/main/railway-programming). Этот репозиторий сохраняется как исторический прототип v0.1; актуальное развитие ведётся в новом месте.
+
 # 🚂 Railway Programming · программирование железными дорогами
 
 [English](README.en.md) · [Спецификация модели](docs/contract.md) · [Скилл для ИИ-агента](skills/railway-programming/SKILL.md)
