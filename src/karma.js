@@ -1,5 +1,0 @@
-const karma = {
-  ,
-}
-
-export { karma }

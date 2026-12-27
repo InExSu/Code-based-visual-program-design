@@ -1,3 +1,0 @@
-const dharma = {}
-
-export { dharma }

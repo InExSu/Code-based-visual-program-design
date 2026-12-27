@@ -1,191 +1,89 @@
-# 🎨 Code-based Visual Program Design
+# 🚂 Railway Programming · программирование железными дорогами
 
-<div align="center">
+[English](README.en.md) · [Спецификация модели](docs/contract.md) · [Скилл для ИИ-агента](skills/railway-programming/SKILL.md)
 
-**Engine for visual design of parallel and asynchronous programs through code**
+**Один текстовый проект → исполняемая машина состояний → железнодорожная схема → контрпример и фактическая трасса.**
 
-*"Look → Understand"*
+Это не набор скиллов и не симулятор управления настоящей железной дорогой. Это небольшой исполнитель конечных автоматов для программного обеспечения и наглядное представление его работы. Скилл объясняет агентам, как проектировать такие программы, а библиотека исполняет и проверяет модель.
 
----
+![Железная дорога процесса заказа](examples/order.svg)
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![JavaScript](https://img.shields.io/badge/JavaScript-ES6+-yellow.svg)](https://developer.mozilla.org/en-US/docs/Web/JavaScript)
-[![Node.js](https://img.shields.io/badge/Node.js-18+-green.svg)](https://nodejs.org/)
-[![Mermaid](https://img.shields.io/badge/Mermaid-Charts-orange.svg)](https://mermaid.js.org/)
+## Атрибуты
 
-</div>
+| Железная дорога | Программа | v0.1 |
+|---|---|---|
+| Депо | Начальное состояние | Да |
+| Станция | Состояние (уникальный ID) | Да |
+| Рельсы | Разрешённые переходы | Да |
+| Стрелка | Выбор рельса по событию и условию | Да |
+| Светофор | Разрешение условия и отсутствие неоднозначности | Да |
+| Поезд | Экземпляр исполняемого автомата | Один |
+| Перегон | Атомарное обновление конечных данных / символическое действие | Да |
+| Конечная | Терминальное состояние | Да |
+| Тупик | Достижимое нетерминальное состояние без разрешённого пути | Проверка |
+| Блок-участок | Ресурс, которым нельзя пользоваться одновременно | Следующий этап |
+| Пересадка | Вызов дочернего автомата, контракт результата | Следующий этап |
+| Несколько поездов | Параллельные процессы и синхронизация | Следующий этап |
 
----
+Станции определяются один раз; пути только ссылаются на их ID. Переходы могут образовывать циклы. Не путать этот граф с DAG вычислений.
 
-## 🌟 Overview
+## Быстрый старт
 
-Simple approach to designing parallel asynchronous systems through **visual representation** of program execution logic.
+Нужен Node.js 18+; внешних зависимостей нет. Файл [order.railway.json](examples/order.railway.json) задаёт небольшую программу оформления заказа.
 
-Perfect for developers who start with **designing** the program.
-
-## 🚀 Quick Start
-
-To get a visual execution diagram:
-
-```mermaid
-flowchart TD
-    f1 --> f2
-    f1 --> f3
-    f10 --> f11
-    f2 --> f4
-    f2 --> f5
-    f3 --> f6
-    f3 --> f7
-    f3 --> f8
-    f4 --> f9
-    f5 --> f9
-    f6 --> f10
-    f7 --> f10
-    f8 --> f10
-    f9 --> f11
+```sh
+npm test
+node src/cli.js check examples/order.railway.json
+node src/cli.js run examples/order.railway.json reserve paid finish
+node src/cli.js diagram examples/order.railway.json examples/order.svg
+npm run demo
 ```
 
-### Create a Network Project
+Последняя команда создаёт `demo.html`. Откройте его в браузере: поезд двигается по уже записанным фактическим переходам исполнителя; стрелки «Назад/Вперёд» позволяют воспроизвести маршрут. Просмотр не требует интернета и не исполняет функции пользователя. SVG выше также генерируется непосредственно из исходной модели.
 
-Just create and modify a JavaScript object in `dharma.js`:
+## Написание программ
 
-```js
-const dharma = {
-  'f1': {
-    'f2': {
-      'f4': { 'f9': { 'f11': {} } },
-      'f5': { 'f9': { 'f11': {} } },
-    },
-    'f3': {
-      'f6': { 'f10': { 'f11': {} } },
-      'f7': { 'f10': { 'f11': {} } },
-      'f8': { 'f10': { 'f11': {} } },
-    },
-  },
+В файле JSON описывается конечная модель: **stations**, **tracks**, **initial**, конечные **domains** данных, **initialData**, **forbidden** (запрещённые состояния). Каждый путь содержит ID начальной и конечной станции, событие `on`, условие `when`, атомарное обновление `set` и необязательное имя внешнего эффекта.
+
+Пример элемента:
+
+```json
+{
+  "id": "finish",
+  "from": "paid",
+  "to": "end",
+  "on": "finish",
+  "when": {"paid": true},
+  "effect": "completeOrder"
 }
 ```
 
----
+В JS используют экспорт `defineRailway`, например:
 
-## 🔧 Development Process
-
-### Step 1: 📋 Define Structure
-```bash
-# Create dharma.js with dependency graph
+```js
+import { defineRailway } from './src/railway.js'
+const railway = defineRailway(model)
+const move = railway.dispatch(railway.initial(), 'reserve')
+console.log(move.next, move.effects)
 ```
 
-### Step 2: 🔍 Generate Diagram
-```bash
-# Automatically create diagram
-node src/dharma_2_Mermaid.js
-```
+Движок возвращает **имена эффектов**, а не вызывает внешние сервисы. Программное окружение отвечает за выполнение эффекта, идемпотентность и фиксацию результата; пока эти механизмы не реализованы. Если разрешённых путей ноль или больше одного, переход блокируется без эффектов.
 
-### Step 3: ⚙️ Create Functions
-```bash
-# Automatically generate function templates
-node src/aKarma_Make.js
-```
+## Математическая проверка
 
-### Step 4: 💻 Implement Logic
-```bash
-# Implement functions in karma.js
-```
+BFS перечисляет достижимые пары «станция, данные» по разрешённым событиям. Модель проверяется на достижимые тупики, неоднозначность и явно запрещённые состояния. При нарушении выдаётся маршрут событий/рельсов, на котором оно возникло. При исчерпании лимита — `incomplete`, не доказательство. Неиспользуемые станции сообщаются отдельно.
 
-### Step 5: ▶️ Run Program
-```bash
-# Start parallel execution
-node src/agami.js
-```
+Проверка относится только к **заданной конечной модели**, не к произвольному JS-коду, внешним эффектам или реальной системе. Цикл сам по себе не ошибка; доказательство живости/завершения на всех путях не реализовано.
 
----
+## Связь с экосистемой ДРАКОН
 
-## 🎯 Key Features
+- [AI-Agent-Skill-System-for-Software-Design](https://github.com/InExSu/AI-Agent-Skill-System-for-Software-Design) — методика проектирования и иерархических автоматов.
+- [DRAKON Railway, Petri & Model Checker](https://github.com/InExSu/VSCode-DRAKON-Railway-Petri-Model-Checker) — визуализация ДРАКОН, железных дорог и сетей Петри.
 
-### 📊 Visualization
-- 🖼️ **Automatic generation** of Mermaid diagrams
-- 🔄 **Dynamic updates** when code changes
-- 📐 **DAG support** (Directed Acyclic Graphs)
+Текущий JSON-профиль используется исполнительным прототипом. В расширении VS Code он **пока не поддерживается** напрямую. Следующий этап — доказать соответствие явных состояний/переходов существующему DSL/представлениям, не создавать вторую вручную синхронизируемую копию логики. Не подменять иерархические автоматы графом задач DAG и не объявлять разные модели изоморфными без определения семантики.
 
-### ⚡ Performance
-- 🚀 **Parallel execution** of independent nodes
-- 🎯 **Automatic dependency management**
-- 📈 **Real-time performance monitoring**
+## Безопасная замена старого прототипа
 
-### 🛠️ Development
-- 🔧 **Automatic generation** of function templates
-- 🎨 **Colorful logging** with execution states
-- 🧪 **Built-in tests** and validation
+Старый DAG/dharma сохранён на ветке [legacy/dharma-dag-2026-12-27](https://github.com/InExSu/Code-based-visual-program-design/tree/legacy/dharma-dag-2026-12-27), исходный коммит `c0052a6c`. История Git сохранена. Новый исходный каталог не содержит старых генераторов и node_modules.
 
----
-
-## 🏗️ System Architecture
-
-### 🎭 Component Names
-
-| Component | Meaning | Description |
-|-----------|---------|-------------|
-| **🌀 dharma** | Law, duty | Define structure and dependencies |
-| **⚡ karma** | Action | Implement node functions |
-| **🐦 agami** | Bird | Start execution movement |
-| **🛞 sansara** | Cycle | Execution engine |
-| **🧘 buddha** | Enlightened | Program completion handler |
-
----
-
-## 📚 Theoretical Foundation
-
-#### 🏛️ **Kuznetsov Pobisk Georgievich**
-The greatest advantage of network models is the ability to represent **any kind of specific human activity in any subject area** with two elements:
-
-1. ✏️ **Work**
-2. 🎯 **State**
-
-> **Kuznetsov P.G.** Science of Life Development: collected works. Volume III. Correct application of law / P.G. Kuznetsov. — Moscow: Russian Cosmic Society, 2015. — 560 p.: ill.
-
-#### 🔧 **Shalyto Anatoly Abramovich**
-> *"When a client asks to make a program, he usually describes the desired behavior in words. The programmer usually cannot show how the program will behave."*
-
-**Sources:**
-- 📄 [Program as engineering project](https://news.itmo.ru/ru/science/it/news/6472/)
-- 📄 [Automata programming](http://is.ifmo.ru/download/2008-03-17_automata.pdf)
-- 🌐 [AUTOMATIC PROGRAMMING SITE](https://is.ifmo.ru/)
-
----
-
-## 🎨 Output Colors
-
-```
-🟢 Green   : Completed tasks
-🔴 Red     : Errors and failures
-🟡 Yellow  : In-progress operations
-🔵 Blue    : System information
-🟣 Purple  : Final results
-```
-
----
-
-## 📈 Monitoring and Debugging
-
-### 📊 Execution Metrics
-- ⏱️ **Execution time** of each node
-- 📝 **State status** (init, running, complete, error)
-- 🔗 **Dependencies** between nodes
-- 📊 **Overall execution** statistics
-
-### Key Idea:
-Attempt to overcome the paradox:
-
-Designing programs visually is more reliable and engaging, but most developers do not use visual tools.
-Well, since they write code, let them design with code too :-).
-And yes — version control — after all, we are working with text.
-
-How nice it is to open someone else's project or your old one — and there are diagrams!  
-And they are linked to the code!  
-No need to pretend to be a computer, grinding through code and complexity to understand what's going on here!  
-
-🤗 Goodbye legacy code![1][2]
-
-
-### TODO:  
-- Set up Mermaid and Karma.js generation to run on changes to dharma.js  
-- Transpile for other programming languages
+Статус: прототип v0.1.0, локальные Node-тесты и изолированный тест DOM-проигрывателя. Реальный браузер/WebGL, параллельные машины, ресурсные блокировки, иерархические вызовы, интеграция VS Code и генерация кода для других языков — не подтверждены.
