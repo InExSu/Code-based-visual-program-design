@@ -25,3 +25,5 @@ The first sync command compares local canonical bytes to the pinned digest; it d
 3. Update this lock only after the new downstream Git commit really contains the identical bytes. Run the local comparison against that commit. Merge coordinated changes only with explicit evidence and record the two commit IDs. If downstream cannot be validated, report the remaining drift; do not call the old viewer compatible with new semantics.
 
 No synchronization is performed automatically by the agent CLI. The authoring and viewer repositories retain independent histories and release decisions.
+
+The portable renderer `src/railway-diagram.cjs` is also authoritative here; downstream may copy its exact reviewed bytes under a separate documented commit/digest. It is presentation-only, unlike the semantic engine. Do not claim a renderer sync until the corresponding viewer snapshot has been verified; the current engine lock is unchanged.

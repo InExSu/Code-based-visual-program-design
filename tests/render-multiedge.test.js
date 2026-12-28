@@ -15,24 +15,24 @@ const fixture=()=>{
 };
 const paths=svg=>Object.fromEntries([...svg.matchAll(/data-track="([^"]+)"[^>]*>.*?<path d="([^"]+)"/gs)].map(m=>[m[1],m[2]]));
 function domReplay(html,model){
- const els=new Map(["prev","next","reset","counter","details","train"].map(k=>[k,{textContent:"",setAttribute(){}}]));
- const classes=()=>({values:new Set(),toggle(k,yes){if(yes)this.values.add(k);else this.values.delete(k);}});
- const tracks=model.tracks.map(t=>({dataset:{track:t.id},classList:classes(),querySelector:()=>({classList:classes()})}));
- const stations=model.stations.map(s=>({dataset:{station:s.id},classList:classes()}));
- vm.runInNewContext(html.match(/<script>([\s\S]*?)<\/script>/)[1],{document:{getElementById:k=>els.get(k),querySelectorAll:s=>s==="[data-track]"?tracks:stations}});
+ const els=new Map(["prev","next","reset","counter","details"].map(k=>[k,{textContent:""}]));
+ const doc={getElementById:k=>els.get(k),createElementNS:(_,tag)=>fake(tag)};
+ function fake(tag){return {tag,ownerDocument:doc,attrs:{},children:[],textContent:"",setAttribute(k,v){this.attrs[k]=v;},append(...c){this.children.push(...c);},replaceChildren(...c){this.children=c;}};}
+ const map=fake("svg");els.set("railway-map",map);
+ vm.runInNewContext(html.match(/<script>([\s\S]*?)<\/script>/)[1],{document:doc});
  return {details:()=>JSON.parse(els.get("details").textContent),counter:()=>els.get("counter").textContent,
   next:()=>els.get("next").onclick(),prev:()=>els.get("prev").onclick(),reset:()=>els.get("reset").onclick(),
-  marked:kind=>tracks.filter(t=>t.classList.values.has(kind)).map(t=>t.dataset.track)};
+  marked:kind=>map.children.filter(t=>t.attrs["data-track"]&&t.attrs.class?.split(" ").includes(kind)).map(t=>t.attrs["data-track"])};
 }
 test("four parallel routes and two self-loops have six distinct SVG paths; exact replay and step ID",()=>{
  const r=defineRailway(fixture()),before=r.check(),events=["waitTwo","goFour"],actual=r.replay(events);
  assert.deepEqual(actual.steps.map(s=>s.track),events);assert.equal(before.status,"pass");
- const svg=renderSVG(r),p=paths(svg);assert.equal(Object.keys(p).length,6);assert.equal(new Set(Object.values(p)).size,6);assert.equal((svg.match(/marker-end="url\(#parallel-arrow\)"/g)??[]).length,6);
+ const svg=renderSVG(r),p=paths(svg);assert.equal(Object.keys(p).length,6);assert.equal(new Set(Object.values(p)).size,6);assert.match(svg,/data-symbol="depot"/);assert.match(svg,/data-symbol="terminal"/);
  // Nested loop rises beyond the old viewbox. Expanded extents include all
  // control points, not just stations; negative coordinates are supported.
  const [x,y,w,h]=svg.match(/viewBox="([^"]+)"/)[1].split(" ").map(Number);assert.ok(y<0);
  for(const d of Object.values(p)){const coords=d.match(/-?\d+(?:\.\d+)?/g).map(Number);for(let i=0;i<coords.length;i+=2){assert.ok(coords[i]>=x&&coords[i]<=x+w);assert.ok(coords[i+1]>=y&&coords[i+1]<=y+h);}}
- assert.match(svg,new RegExp('<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'"'));
+ assert.match(svg,new RegExp('<rect class="rp-background" x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'"'));
  const rp=domReplay(renderRailway(r,events),r.model);
  assert.equal(rp.details().step,0);assert.equal(rp.details().track,null);
  rp.next();assert.equal(rp.details().track,"waitTwo");assert.equal(rp.details().step,1);assert.equal(rp.details().status,"moved");assert.deepEqual(rp.marked("current-step"),["waitTwo"]);assert.deepEqual(rp.marked("active"),["waitTwo"]);

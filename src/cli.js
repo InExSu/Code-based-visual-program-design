@@ -32,8 +32,15 @@ try {
     else{checkGenerated(source,args[0]);console.log("Generated JS matches source and runtime");}
   }
   else if(command==="diagram"){
-    const [output]=args; if(!output || !output.endsWith(".svg") || args.length!==1)throw Error("Output .svg required");
-    writeFileSync(output,renderSVG(railway),"utf8");console.log(output);
+    const [output,...events]=args;if(!output||!output.endsWith(".svg")||events.length>512)throw Error("Output .svg required");
+    let witness=null,replayEvents=events;
+    if(events[0]==="--counterexample"){
+      if(events.length!==2||!/^(0|[1-9][0-9]*)$/.test(events[1]))throw Error("Expected --counterexample <finding index>");
+      witness=railway.check({limit:256}).findings[Number(events[1])];
+      if(!witness||!Array.isArray(witness.path))throw Error("No reproducible counterexample at this index");
+      replayEvents=witness.path.map(step=>step.event);
+    }
+    writeFileSync(output,renderSVG(railway,replayEvents,witness),"utf8");console.log(output);
   } else {
     const [output,...events]=args;
     if(!output || !output.endsWith(".html") || events.length>512)throw Error("Output .html required");

@@ -52,6 +52,8 @@ node src/cli.js diagram examples/order.railway examples/order.svg
 npm run demo
 ```
 
+SVG now uses the portable `src/railway-diagram.cjs` scene shared with the next compatible VS Code build: station cards, depot/bell/flag pictograms, guard/action symbols, signals and selective arrows have the same geometry at the same theme and configuration. Pixel identity across zoom/theme is not asserted. Save an actual final frame with `node src/cli.js diagram examples/order.railway final.svg reserve paid finish` or a checked counterexample with `node src/cli.js diagram examples/order-broken.railway witness.svg --counterexample 0` (zero-based finding index, the same 256-configuration witness selection limit).
+
 Open the generated `demo.html` to replay the actual executor trace. Each station has one stable ID. A track is an explicit event-triggered transition. If no track or multiple tracks are enabled, the train stays at its current station and emits no effect. External effects are symbolic requests; no external services are called. Finite reachability checks report forbidden states, ambiguous transitions, dead ends and counterexample traces. Budget exhaustion is incomplete, not proof.
 
 ## Independent acceptance and JavaScript generation
