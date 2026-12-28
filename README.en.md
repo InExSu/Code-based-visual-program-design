@@ -52,6 +52,8 @@ node src/cli.js diagram examples/order.railway examples/order.svg
 npm run demo
 ```
 
+SVG now uses the portable `src/railway-diagram.cjs` scene shared with the next compatible VS Code build: station cards, depot/bell/flag pictograms, guard/action symbols, signals and selective arrows have the same geometry at the same theme and configuration. Pixel identity across zoom/theme is not asserted. Save an actual final frame with `node src/cli.js diagram examples/order.railway final.svg reserve paid finish` or a checked counterexample with `node src/cli.js diagram examples/order-broken.railway witness.svg --counterexample 0` (zero-based finding index, the same 256-configuration witness selection limit).
+
 Open the generated `demo.html` to replay the actual executor trace. Each station has one stable ID. A track is an explicit event-triggered transition. If no track or multiple tracks are enabled, the train stays at its current station and emits no effect. External effects are symbolic requests; no external services are called. Finite reachability checks report forbidden states, ambiguous transitions, dead ends and counterexample traces. Budget exhaustion is incomplete, not proof.
 
 ## Independent acceptance and JavaScript generation
@@ -63,3 +65,5 @@ The [expected scenarios](examples/order.scenarios.json) specify exact initial/ch
 Version 0.1 supports a single train with cycles and terminal stations. Hierarchical calls, resource blocks, concurrent trains, liveness proofs and executable code generation for other languages remain future work. The Railway Programming editor supports JSON v1. The short suffix `*.railway` is intended for the next extension build; installed 0.10.0 supports compatible `*.railway.json` via **Reopen Editor With… → DRAKON Preview — Railway Programming**. The CLI already accepts both suffixes with identical results and generated JS. The canonical `src/railway-engine.cjs` matches the exact downstream runtime in [3535aeae](https://github.com/InExSu/VSCode-DRAKON-Railway-Petri-Model-Checker/tree/3535aeae9f6f74892bdc94ba00c7b29cf3e9024f), including the strict text parser. `npm run check:downstream` validates the pin; pass a local extension checkout to compare the committed bytes. See [downstream synchronization](docs/downstream-sync.md). All future changes to semantics start in authoring here, not in independent downstream implementations. See the [Russian README](README.md) for the complete mapping, and [contract](docs/contract.md) for semantics.
 
 The old DAG prototype is preserved on [legacy/dharma-dag-2026-12-27](https://github.com/InExSu/RailWay-Code-based-visual-program-design/tree/legacy/dharma-dag-2026-12-27), commit c0052a6c. Git history is retained.
+
+The portable SVG renderer places each track label, signal and glyphs together outside station cards. A thin dotted leader associates a displaced annotation with its rail; it is not a transition. Rail geometry and IDs are unchanged.
