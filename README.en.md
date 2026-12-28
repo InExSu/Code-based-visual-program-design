@@ -13,7 +13,7 @@ Both tools use the same **`*.railway.json` v1** profile. Models, scenarios and s
 No skill marketplace or agent plugin is required. Give your local or cloud coding agent access to this toolkit and your project, choose a reviewed revision and pin it. For example:
 
 ```sh
-git clone https://github.com/InExSu/Code-based-visual-program-design.git railway-toolkit
+git clone https://github.com/InExSu/RailWay-Code-based-visual-program-design.git railway-toolkit
 git -C railway-toolkit rev-parse HEAD
 # Record the reviewed SHA in your project instructions.
 # Next session: git -C railway-toolkit checkout --detach <reviewed-SHA>
@@ -62,4 +62,4 @@ The [expected scenarios](examples/order.scenarios.json) specify exact initial/ch
 
 Version 0.1 supports a single train with cycles and terminal stations. Hierarchical calls, resource blocks, concurrent trains, liveness proofs and executable code generation for other languages remain future work. The extension source already integrates the profile: open a `*.railway.json` file with **Reopen Editor With… → DRAKON Preview — Railway Programming** in a build containing that feature. This does not establish Marketplace publication. The canonical `src/railway-engine.cjs` matches the exact downstream runtime in [3535aeae](https://github.com/InExSu/VSCode-DRAKON-Railway-Petri-Model-Checker/tree/3535aeae9f6f74892bdc94ba00c7b29cf3e9024f), including the strict text parser. `npm run check:downstream` validates the pin; pass a local extension checkout to compare the committed bytes. See [downstream synchronization](docs/downstream-sync.md). All future changes to semantics start in authoring here, not in independent downstream implementations. See the [Russian README](README.md) for the complete mapping, and [contract](docs/contract.md) for semantics.
 
-The old DAG prototype is preserved on [legacy/dharma-dag-2026-12-27](https://github.com/InExSu/Code-based-visual-program-design/tree/legacy/dharma-dag-2026-12-27), commit c0052a6c. Git history is retained.
+The old DAG prototype is preserved on [legacy/dharma-dag-2026-12-27](https://github.com/InExSu/RailWay-Code-based-visual-program-design/tree/legacy/dharma-dag-2026-12-27), commit c0052a6c. Git history is retained.
