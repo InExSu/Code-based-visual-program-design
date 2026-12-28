@@ -52,3 +52,21 @@ test("complete track annotation groups clear every station and each other, inclu
   assert.equal(new Set(g.tracks.map(t=>t.d)).size,g.tracks.length);
  }
 });
+
+test("bounded layered layout removes crossings in a branching DAG without changing station or track identity",()=>{
+ // Synthetic parcel workflow, not a user file. Multiple alternatives merge
+ // into shared acceptance/hold destinations and one long edge spans a rank.
+ const ids=['start','inspect','manual','route','north','east','west','south','accept','hold','review'];
+ const arcs=[[0,1],[1,2],[1,3],[2,8],[3,4],[3,5],[3,6],[3,7],[4,8],[5,9],[7,9],[6,10],[6,9]];
+ const model={initial:ids[0],stations:ids.map(id=>({id,label:id})),tracks:arcs.map(([a,b],i)=>({id:'edge'+i,from:ids[a],to:ids[b],on:'event'+i}))};
+ const before=diagram.buildGeometry(model,{optimize:false}),after=diagram.buildGeometry(model),a=diagram.measureGeometry(before),b=diagram.measureGeometry(after);
+ assert.ok(a.crossings>=5);assert.equal(b.crossings,0);assert.ok(b.intrusions<=a.intrusions);assert.ok(b.overlaps<=a.overlaps);assert.ok(b.bends<a.bends);assert.deepEqual(after,diagram.buildGeometry(model));
+ assert.deepEqual(after.stations.map(s=>s.id),before.stations.map(s=>s.id));assert.deepEqual(after.tracks.map(t=>[t.id,t.from,t.to]),before.tracks.map(t=>[t.id,t.from,t.to]));
+ assert.equal(new Set(after.tracks.map(t=>t.d)).size,after.tracks.length);
+ const loop={...model,tracks:[...model.tracks,{id:'loop',from:'route',to:'route',on:'again'}]};assert.deepEqual(diagram.buildGeometry(loop),diagram.buildGeometry(loop,{optimize:false}));
+});
+test("large models and cyclic graphs use deterministic bounded fallback",()=>{
+ const ids=Array.from({length:128},(_,i)=>'s'+i),tracks=Array.from({length:512},(_,i)=>({id:'e'+i,from:ids[i%128],to:ids[(i%128+1+Math.floor(i/128))%128],on:'event'+i})),model={initial:'s0',stations:ids.map(id=>({id,label:id})),tracks};
+ const start=performance.now(),a=diagram.buildGeometry(model),elapsed=performance.now()-start,b=diagram.buildGeometry(model,{optimize:false});
+ assert.deepEqual(a,b);assert.equal(a.tracks.length,512);assert.ok(elapsed<5000,'bounded layout exceeded generous 5s budget: '+elapsed);
+});

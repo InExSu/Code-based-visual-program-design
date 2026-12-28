@@ -67,3 +67,5 @@ Version 0.1 supports a single train with cycles and terminal stations. Hierarchi
 The old DAG prototype is preserved on [legacy/dharma-dag-2026-12-27](https://github.com/InExSu/RailWay-Code-based-visual-program-design/tree/legacy/dharma-dag-2026-12-27), commit c0052a6c. Git history is retained.
 
 The portable SVG renderer places each track label, signal and glyphs together outside station cards. A thin dotted leader associates a displaced annotation with its rail; it is not a transition. Rail geometry and IDs are unchanged.
+
+The deterministic layout for a connected acyclic graph (up to 64 stations, 96 tracks and 128 virtual routing slots) tries longest-path ranks and branch reordering. It accepts only a measurable improvement without increasing crossing pairs, overlaps or incursions into unrelated station cards. Virtual routing slots are not model states. Cycles, larger graphs and candidates without improvements keep the previous layout; no global crossing minimum is promised.

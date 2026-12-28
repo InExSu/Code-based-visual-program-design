@@ -14,7 +14,7 @@
  const esc=x=>xmlSafe(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const point=(x,y)=>[+x.toFixed(3),+y.toFixed(3)];
  const pair=t=>JSON.stringify([t.from,t.to].sort());
- function buildGeometry(model){
+ function baselinePlacement(model){
   const ranks=new Map([[model.initial,0]]),queue=[model.initial],out=new Map();
   for(const t of model.tracks){if(!out.has(t.from))out.set(t.from,[]);out.get(t.from).push(t.to);}
   for(let i=0;i<queue.length;i++)for(const to of out.get(queue[i])||[])if(!ranks.has(to)){ranks.set(to,ranks.get(queue[i])+1);queue.push(to);}
@@ -22,6 +22,45 @@
   for(const s of model.stations){
    const rank=ranks.get(s.id)??++max,row=rows.get(rank)||0;rows.set(rank,row+1);positions.set(s.id,{x:M+rank*PX,y:90+row*PY,rank});
   }
+  return {ranks,positions,dummies:null};
+ }
+ // Longest-path ranks for a connected DAG. Virtual routing rows reserve
+ // space for links that span a column; these are not model stations.
+ function dagPlacement(model,semanticRanks){
+  const n=model.stations.length,m=model.tracks.length;
+  if(n>64||m>96||semanticRanks.size!==n)return null;
+  const incoming=new Map(model.stations.map(s=>[s.id,0])),out=new Map(model.stations.map(s=>[s.id,[]])),rank=new Map(model.stations.map(s=>[s.id,0]));
+  for(const t of model.tracks){incoming.set(t.to,incoming.get(t.to)+1);out.get(t.from).push(t.to);}
+  const queue=model.stations.filter(s=>incoming.get(s.id)===0).map(s=>s.id);
+  for(let i=0;i<queue.length;i++){const from=queue[i];for(const to of out.get(from)){rank.set(to,Math.max(rank.get(to),rank.get(from)+1));incoming.set(to,incoming.get(to)-1);if(incoming.get(to)===0)queue.push(to);}}
+  if(queue.length!==n)return null; // cycles retain the proven baseline
+  const columns=Array.from({length:Math.max(...rank.values())+1},()=>[]),neighbors=new Map(),chains=[];
+  const add=(key,r)=>{columns[r].push(key);neighbors.set(key,{left:[],right:[]});};
+  for(const s of model.stations)add(s.id,rank.get(s.id));
+  let virtual=0;
+  for(const t of model.tracks){
+   const chain=[t.from];
+   for(let r=rank.get(t.from)+1;r<rank.get(t.to);r++){if(++virtual>128)return null;const key=Symbol();add(key,r);chain.push(key);}
+   chain.push(t.to);chains.push(chain);
+   for(let i=1;i<chain.length;i++){neighbors.get(chain[i-1]).right.push(chain[i]);neighbors.get(chain[i]).left.push(chain[i-1]);}
+  }
+  const rowMap=()=>new Map(columns.flatMap(col=>col.map((key,row)=>[key,row])));
+  const crossings=()=>{const pos=rowMap();let score=0;for(let r=1;r<columns.length;r++){const links=columns[r-1].flatMap(a=>neighbors.get(a).right.map(b=>[pos.get(a),pos.get(b)]));for(let i=0;i<links.length;i++)for(let j=i+1;j<links.length;j++)if((links[i][0]-links[j][0])*(links[i][1]-links[j][1])<0)score++;}return score;};
+  let best=columns.map(col=>col.slice()),bestScore=crossings();
+  function sweep(reverse){
+   const order=reverse?[...columns.keys()].reverse():[...columns.keys()];for(const i of order){const pos=rowMap(),side=reverse?'right':'left',col=columns[i];const center=key=>{const a=neighbors.get(key)[side];return a.length?a.reduce((sum,n)=>sum+pos.get(n),0)/a.length:pos.get(key);};const sorted=col.slice().sort((a,b)=>center(a)-center(b)||pos.get(a)-pos.get(b));col.splice(0,col.length,...sorted);}
+  }
+  for(let i=0;i<6;i++){sweep(i%2===1);const score=crossings();if(score<bestScore){bestScore=score;best=columns.map(col=>col.slice());}}
+  // A small deterministic transposition pass eliminates remaining adjacent
+  // inversions without repeatedly evaluating rendered SVG paths.
+  for(let i=0;i<columns.length;i++)columns[i].splice(0,columns[i].length,...best[i]);
+  for(let pass=0;pass<2;pass++)for(const col of columns)for(let j=0;j+1<col.length;j++){[col[j],col[j+1]]=[col[j+1],col[j]];const score=crossings();if(score<bestScore)bestScore=score;else [col[j],col[j+1]]=[col[j+1],col[j]];}
+  const positions=new Map(),virtualPositions=new Map();
+  for(const [r,col] of columns.entries())for(const [row,key] of col.entries()){const p={x:M+r*PX,y:90+row*PY,rank:r};(typeof key==='symbol'?virtualPositions:positions).set(key,p);}
+  const dummies=chains.map(chain=>chain.slice(1,-1).map(key=>virtualPositions.get(key)));
+  return {ranks:semanticRanks,positions,dummies};
+ }
+ function geometryFromPlacement(model,{ranks,positions,dummies}){
   const groups=new Map();for(const [i,t] of model.tracks.entries()){const k=pair(t);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(i);}
   let left=0,top=0,right=390,bottom=260;
   function include(x,y){left=Math.min(left,x);top=Math.min(top,y);right=Math.max(right,x);bottom=Math.max(bottom,y);}
@@ -29,7 +68,14 @@
   const tracks=model.tracks.map((t,i)=>{
    const a=positions.get(t.from),b=positions.get(t.to),ids=groups.get(pair(t)),lane=ids.indexOf(i),parallel=ids.length>1;
    let d,x,y,end,prev,points;
-   if(t.from===t.to){
+   const intermediate=dummies?.[i];
+   if(intermediate?.length){
+    const anchors=[[a.x+W,a.y+H/2],...intermediate.map(p=>[p.x+W/2,p.y+H/2]),[b.x,b.y+H/2]];
+    d='M'+anchors[0].join(' ');points=[anchors[0]];
+    for(let j=1;j<anchors.length;j++){const u=anchors[j-1],v=anchors[j],mid=(u[0]+v[0])/2;
+     if(u[1]===v[1]){d+=' H'+v[0];prev=u;}else{const c1=point(mid,u[1]),c2=point(mid,v[1]);d+=' C'+c1.join(' ')+' '+c2.join(' ')+' '+v.join(' ');points.push(c1,c2);prev=c2;}points.push(v);}
+    end=anchors.at(-1);const first=anchors[0],next=anchors[1];x=(first[0]+next[0])/2;y=(first[1]+next[1])/2-10;
+   }else if(t.from===t.to){
     const off=24+lane*22,sx=a.x+W,sy=a.y+H/2,gx=sx+off,gy=a.y+H+off,ex=a.x+W/2,ey=a.y+H;
     d=`M${sx} ${sy} H${gx} V${gy} H${ex} V${ey}`;x=gx+9;y=gy-7;end=[ex,ey];prev=[ex,gy];points=[[sx,sy],[gx,sy],[gx,gy],[ex,gy],end];
    }else if(a.rank===b.rank){
@@ -38,7 +84,7 @@
    }else{
     const dir=b.x>a.x?1:-1,sx=dir===1?a.x+W:a.x,ex=dir===1?b.x:b.x+W,sy=a.y+H/2,ey=b.y+H/2,mid=(sx+ex)/2;
     const offset=parallel?(lane-(ids.length-1)/2)*56:0,c1=point(mid,sy+offset),c2=point(mid,ey+offset);
-    d=`M${sx} ${sy} C${c1.join(' ')} ${c2.join(' ')} ${ex} ${ey}`;
+    d=dummies&&!parallel&&sy===ey?`M${sx} ${sy} H${ex}`:`M${sx} ${sy} C${c1.join(' ')} ${c2.join(' ')} ${ex} ${ey}`;
     x=mid;y=(sy+ey)/2+.75*offset-10;end=[ex,ey];prev=c2;points=[[sx,sy],c1,c2,end];
    }
    for(const [px,py] of points)include(px,py);
@@ -74,6 +120,57 @@
   }
   left=Math.floor(left-24);top=Math.floor(top-24);right=Math.ceil(right+24);bottom=Math.ceil(bottom+24);
   return {initial:model.initial,stations:stationGeometry,tracks,box:[left,top,right-left,bottom-top]};
+ }
+ // Bounded approximate geometric evaluation; samples cubic paths and
+ // counts proper rail-pair intersections, shared collinear spans and
+ // incursions into unrelated station cards. Junctions at common ports
+ // are not crossings. This intentionally is not a global optimum.
+ function pathSegments(d){
+  const tokens=d.match(/[MHVLC]|-?\d+(?:\.\d+)?/g)||[],segments=[];let i=0,p=[0,0];
+  const add=q=>{if(q[0]!==p[0]||q[1]!==p[1])segments.push([p,q]);p=q;};
+  while(i<tokens.length){const op=tokens[i++];if(op==='M')p=[+tokens[i++],+tokens[i++]];
+   else if(op==='H')add([+tokens[i++],p[1]]);
+   else if(op==='V')add([p[0],+tokens[i++]]);
+   else if(op==='L')add([+tokens[i++],+tokens[i++]]);
+   else if(op==='C'){const a=p,b=[+tokens[i++],+tokens[i++]],c=[+tokens[i++],+tokens[i++]],e=[+tokens[i++],+tokens[i++]];for(let j=1;j<=12;j++){const t=j/12,u=1-t;add([u*u*u*a[0]+3*u*u*t*b[0]+3*u*t*t*c[0]+t*t*t*e[0],u*u*u*a[1]+3*u*u*t*b[1]+3*u*t*t*c[1]+t*t*t*e[1]]);}}
+   else break;
+  }return segments;
+ }
+ const cross=(a,b)=>a[0]*b[1]-a[1]*b[0],sub=(a,b)=>[a[0]-b[0],a[1]-b[1]];
+ function intersection(a,b){
+  const [p,q]=a,[r,s]=b,u=sub(q,p),v=sub(s,r),w=sub(r,p),det=cross(u,v);
+  if(Math.abs(det)<1e-7){if(Math.abs(cross(w,u))>1e-7)return null;const uu=u[0]*u[0]+u[1]*u[1];if(uu<1e-9)return null;const proj=z=>(z[0]*u[0]+z[1]*u[1])/uu,lo=Math.max(0,Math.min(proj(w),proj(sub(s,p)))),hi=Math.min(1,Math.max(proj(w),proj(sub(s,p))));return hi>lo?{overlap:(hi-lo)*Math.sqrt(uu)}:null;}
+  const t=cross(w,v)/det,k=cross(w,u)/det;if(t< -1e-8||t>1+1e-8||k< -1e-8||k>1+1e-8)return null;
+  return {point:[p[0]+t*u[0],p[1]+t*u[1]]};
+ }
+ const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+ function entersCard(segment,s){const [p,q]=segment,x=s.x+1,y=s.y+1,w=W-2,h=H-2,inside=p=>p[0]>x&&p[0]<x+w&&p[1]>y&&p[1]<y+h;
+  if(inside(p)||inside(q))return true;const a=[x,y],b=[x+w,y],c=[x+w,y+h],d=[x,y+h];return [[a,b],[b,c],[c,d],[d,a]].some(edge=>intersection(segment,edge)?.point);}
+ function measureGeometry(g){
+  let intrusions=0,crossings=0,overlaps=0,bends=0,length=0;
+  const tracks=g.tracks.map(t=>({...t,segments:pathSegments(t.d)}));
+  for(const t of tracks){for(const s of g.stations)if(t.from!==s.id&&t.to!==s.id&&t.segments.some(seg=>entersCard(seg,s)))intrusions++;
+   bends+=(t.d.match(/[CV]/g)||[]).length;for(const [a,b] of t.segments)length+=distance(a,b);}
+  for(let i=0;i<tracks.length;i++)for(let j=i+1;j<tracks.length;j++){
+   const a=tracks[i],b=tracks[j],shared=[];if(a.from===b.from)shared.push(a.segments[0]?.[0]);if(a.to===b.to)shared.push(a.segments.at(-1)?.[1]);
+   if(a.from===b.to)shared.push(a.segments[0]?.[0]);if(a.to===b.from)shared.push(a.segments.at(-1)?.[1]);
+   let crossed=false,overlap=0;
+   for(const x of a.segments)for(const y of b.segments){
+    if(Math.max(x[0][0],x[1][0])<Math.min(y[0][0],y[1][0])||Math.max(y[0][0],y[1][0])<Math.min(x[0][0],x[1][0])||Math.max(x[0][1],x[1][1])<Math.min(y[0][1],y[1][1])||Math.max(y[0][1],y[1][1])<Math.min(x[0][1],x[1][1]))continue;
+    const hit=intersection(x,y);if(hit?.point&&!shared.some(p=>p&&distance(p,hit.point)<2))crossed=true;if(hit?.overlap)overlap+=hit.overlap;
+   }if(crossed)crossings++;if(overlap>12)overlaps++;
+  }return {intrusions,crossings,overlaps,bends,length:Math.round(length)};
+ }
+ function buildGeometry(model,{optimize=true}={}){
+  const baseline=baselinePlacement(model),original=geometryFromPlacement(model,baseline),placement=optimize?dagPlacement(model,baseline.ranks):null;
+  if(!placement)return original;
+  const candidate=geometryFromPlacement(model,placement),a=measureGeometry(original),b=measureGeometry(candidate);
+  // Retain simple familiar geometry unless the alternative demonstrably
+  // clears a card, removes a crossing/overlap or eliminates a bend, without
+  // trading these first three quality criteria against one another.
+  const keys=['intrusions','crossings','overlaps'];if(keys.some(k=>b[k]>a[k]))return original;
+  if(keys.some(k=>b[k]<a[k])||b.bends<a.bends&&b.length<=a.length)return candidate;
+  return original;
  }
  // Consistent local vector pictograms, not fonts/emoji. Calls are not part
  // of v1; never fabricate a call node. Guard/action symbols belong to rails.
@@ -134,5 +231,5 @@
   const create=n=>{const e=doc.createElementNS(ns,n.tag);for(const [k,v] of Object.entries(n.attrs))e.setAttribute(k,xmlSafe(v));if(n.text!==undefined)e.textContent=xmlSafe(n.text);e.append(...n.children.map(create));return e;};
   for(const [k,v] of Object.entries(tree.attrs))if(k!=='xmlns')svg.setAttribute(k,xmlSafe(v));svg.replaceChildren(...tree.children.map(create));
  }
- return Object.freeze({buildGeometry,frameFromTrace,scene,serialize,mount,themes});
+ return Object.freeze({buildGeometry,measureGeometry,frameFromTrace,scene,serialize,mount,themes});
 });
