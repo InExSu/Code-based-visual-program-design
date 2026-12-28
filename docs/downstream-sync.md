@@ -4,7 +4,7 @@ Authoring lives in this repository. `src/railway-engine.cjs` is the authoritativ
 
 ## Current verified baseline
 
-- Downstream exact commit: [a5212b91099af4a8295fd584e7eee8884da49610](https://github.com/InExSu/VSCode-DRAKON-Railway-Petri-Model-Checker/tree/a5212b91099af4a8295fd584e7eee8884da49610).
+- Downstream exact commit: [9333a5e8e2466ed8c934e647e7cee4e4273783d1](https://github.com/InExSu/VSCode-DRAKON-Railway-Petri-Model-Checker/tree/9333a5e8e2466ed8c934e647e7cee4e4273783d1).
 - Downstream path: `media/railway-programming-engine.js`.
 - Canonical file and downstream committed bytes have SHA-256 `8198f09227933a4708e8e36b326acdf2e924a7fd0ce7c49093511f267b9d443d`. MIT license is in this repository root, and the identical imported file retains its historical downstream header.
 - `downstream-lock.json` records the verified snapshot, not an automatically fetched latest version.
