@@ -69,7 +69,8 @@
   const groups=new Map();for(const [i,t] of model.tracks.entries()){const k=pair(t);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(i);}
   let left=0,top=0,right=390,bottom=260;
   function include(x,y){left=Math.min(left,x);top=Math.min(top,y);right=Math.max(right,x);bottom=Math.max(bottom,y);}
-  const stationGeometry=model.stations.map(s=>{const p=positions.get(s.id);include(p.x,p.y);include(p.x+W,p.y+H);return {...s,...p};});
+  const outgoing=new Map();for(const t of model.tracks)outgoing.set(t.from,(outgoing.get(t.from)||0)+1);
+  const stationGeometry=model.stations.map(s=>{const p=positions.get(s.id);include(p.x,p.y);include(p.x+W,p.y+H);return {...s,...p,outdegree:outgoing.get(s.id)||0};});
   const tracks=model.tracks.map((t,i)=>{
    const a=positions.get(t.from),b=positions.get(t.to),ids=groups.get(pair(t)),lane=ids.indexOf(i),parallel=ids.length>1;
    let d,x,y,end,prev,points;
@@ -108,8 +109,8 @@
   const occupied=stationGeometry.map(s=>({x:s.x-5,y:s.y-5,w:W+10,h:H+10}));
   const overlaps=(a,b)=>a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;
   for(const t of tracks){
-   const anchor={x:t.x,y:t.y},guard=Object.keys(t.when??{}).length>0,action=Object.keys(t.set??{}).length>0||!!t.effect;
-   const padLeft=action?62:guard?38:9,padRight=15+t.label.length*10;
+   const anchor={x:t.x,y:t.y},guard=Object.keys(t.when??{}).length>0;
+   const padLeft=guard?38:9,padRight=15+t.label.length*10;
    const box=(x,y)=>({x:x-padLeft,y:y-24,w:padLeft+padRight,h:34});
    const fits=b=>!occupied.some(o=>overlaps(o,b));
    // Center the annotation group around the geometric anchor, then explore
@@ -184,7 +185,7 @@
   depot:[['M2 14 L11 5 L20 14 M5 12 V24 H17 V12 M9 24 V17 H13 V24',false]],
   terminal:[['M4 7 V25 M6 7 H20 V20 H6 Z',false],['M6 7 H11 V12 H6 Z M15 7 H20 V12 H15 Z M11 12 H15 V16 H11 Z M6 16 H11 V20 H6 Z M15 16 H20 V20 H15 Z',true]],
   guard:[['M5 7 Q19 16 5 25 L5 7 M2 16 H21 M16 12 L21 16 L16 20',false]],
-  action:[['M12 6 L3 18 H10 L8 27 L21 13 H14 Z',true]]
+  decision:[['M5 12 C5 4 18 4 18 12 C18 17 11 17 11 21',false],['M10 25 H12 V27 H10 Z',true]]
  };
  function icon(kind,x,y,color){
   return node('g',{class:'rp-symbol railway-icon','data-symbol':kind,transform:`translate(${x} ${y})`,'aria-hidden':'true'},
@@ -206,7 +207,7 @@
    const stroke=candidate?c.red:counter?c.witness:current?c.current:active?c.visited:c.rail;
    const pathAttrs={fill:'none',stroke,'stroke-width':counter||current?5:active||candidate?4:3,'stroke-linejoin':'round','stroke-linecap':'round',...(candidate?{'stroke-dasharray':'7 4'}:{})};
    const kind=s?(s.green?'green':s.ambiguous?'ambiguous':'red'):'inactive',signalColor=s?(s.green?c.green:c.red):c.muted;
-   const parts=[node('title',{},[],t.id+' · '+t.fromDisplay+' → '+t.toDisplay+' · '+t.eventDisplay+' · '+JSON.stringify(t.when??{})),node('path',{d:t.d,class:'rp-rail',...pathAttrs})];
+   const parts=[node('title',{},[],t.id+' · '+t.fromDisplay+' → '+t.toDisplay+' · '+t.eventDisplay+' · when: '+JSON.stringify(t.when??{})+' · set: '+JSON.stringify(t.set??{})+(t.effect?' · effect: '+t.effect:'')),node('path',{d:t.d,class:'rp-rail',...pathAttrs})];
    if(t.arrow)parts.push(node('path',{d:t.arrow,class:'rp-arrow',...pathAttrs}));
    if(t.leader)parts.push(node('path',{class:'rp-label-leader',d:t.leader,fill:'none',stroke:c.muted,'stroke-width':1,'stroke-dasharray':'2 4','stroke-linecap':'round'}));
    // Signals carry form as well as colour: green circle, blocked square,
@@ -215,14 +216,13 @@
    else parts.push(node('circle',{class:'rp-signal',cx:t.x,cy:t.y-5,r:5,fill:kind==='inactive'?c.bg:signalColor,stroke:kind==='ambiguous'?c.ink:kind==='inactive'?c.muted:c.bg,'stroke-width':kind==='ambiguous'?2:1.5}));
    parts.push(txt(t.label,{class:'rp-label',x:t.x+9,y:t.y-1,...font,'font-size':11,fill:c.ink,stroke:c.bg,'stroke-width':4,'paint-order':'stroke'}));
    if(Object.keys(t.when??{}).length)parts.push(icon('guard',t.x-34,t.y-22,c.guard));
-   if(Object.keys(t.set??{}).length||t.effect)parts.push(icon('action',t.x-58,t.y-22,c.action));
    children.push(node('g',{class:['rp-track','track',active?'active visited':'',counter?'witness':'',candidate?'candidate attempt':'',current?'current-step':''].filter(Boolean).join(' '),'data-track':t.id,'data-signal':kind},parts));
   }
   for(const s of geometry.stations){
-   const current=s.id===frame.state.station,failure=s.id===frame.failureStation,kind=s.terminal?'terminal':s.id===geometry.initial?'depot':'station';
+   const current=s.id===frame.state.station,failure=s.id===frame.failureStation,kind=s.terminal?'terminal':s.outdegree>1?'decision':s.id===geometry.initial?'depot':'station';
    const color=current?c.current:failure?c.witness:c.rail,border=failure?c.witness:color;
-   const parts=[node('title',{},[],s.label+' ['+s.id+']'),node('rect',{width:W,height:H,rx:8,fill:c.panel,stroke:border,'stroke-width':current||failure?5:2,...(failure?{'stroke-dasharray':'5 3'}:{})}),
-     icon(kind,8,12,kind==='terminal'?c.green:kind==='depot'?c.current:c.action),
+   const parts=[node('title',{},[],s.label+' ['+s.id+']'+(kind==='decision'?' · Развилка: '+s.outdegree+' исходящих путей':'')),node('rect',{width:W,height:H,rx:8,fill:c.panel,stroke:border,'stroke-width':current||failure?5:2,...(failure?{'stroke-dasharray':'5 3'}:{})}),
+     icon(kind,8,12,kind==='terminal'?c.green:kind==='decision'?c.guard:kind==='depot'?c.current:c.action),
      txt(s.label.length>23?s.label.slice(0,22)+'…':s.label,{x:36,y:23,...font,fill:c.ink}),
      txt((s.id.length>16?s.id.slice(0,15)+'…':s.id)+(s.terminal?' · КОНЕЧНАЯ':s.id===geometry.initial?' · НАЧАЛО':''),{x:36,y:41,...font,'font-size':10,fill:c.muted})];
    if(current)parts.push(node('g',{class:'rp-train',transform:`translate(${W-24} 33)`,'aria-hidden':'true'},[node('path',{d:'M0 10 V4 H5 V0 H11 V4 H17 V10 Z',fill:c.current,stroke:c.bg,'stroke-width':1}),node('circle',{cx:4,cy:12,r:2,fill:c.current,stroke:c.bg,'stroke-width':1}),node('circle',{cx:13,cy:12,r:2,fill:c.current,stroke:c.bg,'stroke-width':1})]));

@@ -73,3 +73,5 @@ The deterministic layout for a connected acyclic graph (up to 64 stations, 96 tr
 ### Station and event display labels
 
 A station is a program state; an event is an input selecting a transition. Stations already have `label`. For events, add optional `"eventLabels": {"reserve": "Reserve stock", "paid": "Receive payment"}`. Every key must match a declared `tracks[].on`; values are non-blank strings of at most 128 characters. Model IDs and scenarios do not change. Missing labels fall back to the event ID; duplicate labels remain distinguishable by ID. See [Russian](examples/order-labeled.ru.railway) and [English](examples/order-labeled.en.railway) examples. Legacy models remain valid; the new optional field requires a tool build supporting eventLabels.
+
+Stations with more than one outgoing track show a question mark regardless of signal state; terminals retain their flag, ordinary stations their bell (an initial station with one exit uses the depot). Floating lightning glyphs are removed; actions/effects remain in trace and rail details.

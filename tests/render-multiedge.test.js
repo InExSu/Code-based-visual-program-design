@@ -27,7 +27,7 @@ function domReplay(html,model){
 test("four parallel routes and two self-loops have six distinct SVG paths; exact replay and step ID",()=>{
  const r=defineRailway(fixture()),before=r.check(),events=["waitTwo","goFour"],actual=r.replay(events);
  assert.deepEqual(actual.steps.map(s=>s.track),events);assert.equal(before.status,"pass");
- const svg=renderSVG(r),p=paths(svg);assert.equal(Object.keys(p).length,6);assert.equal(new Set(Object.values(p)).size,6);assert.match(svg,/data-symbol="depot"/);assert.match(svg,/data-symbol="terminal"/);
+ const svg=renderSVG(r),p=paths(svg);assert.equal(Object.keys(p).length,6);assert.equal(new Set(Object.values(p)).size,6);assert.match(svg,/data-symbol="decision"/);assert.match(svg,/data-symbol="terminal"/);
  // Nested loop rises beyond the old viewbox. Expanded extents include all
  // control points, not just stations; negative coordinates are supported.
  const [x,y,w,h]=svg.match(/viewBox="([^"]+)"/)[1].split(" ").map(Number);assert.ok(y<0);
