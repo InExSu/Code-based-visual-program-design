@@ -69,3 +69,7 @@ The old DAG prototype is preserved on [legacy/dharma-dag-2026-12-27](https://git
 The portable SVG renderer places each track label, signal and glyphs together outside station cards. A thin dotted leader associates a displaced annotation with its rail; it is not a transition. Rail geometry and IDs are unchanged.
 
 The deterministic layout for a connected acyclic graph (up to 64 stations, 96 tracks and 128 virtual routing slots) tries longest-path ranks and branch reordering. It accepts only a measurable improvement without increasing crossing pairs, overlaps or incursions into unrelated station cards. Virtual routing slots are not model states. Cycles, larger graphs and candidates without improvements keep the previous layout; no global crossing minimum is promised.
+
+### Station and event display labels
+
+A station is a program state; an event is an input selecting a transition. Stations already have `label`. For events, add optional `"eventLabels": {"reserve": "Reserve stock", "paid": "Receive payment"}`. Every key must match a declared `tracks[].on`; values are non-blank strings of at most 128 characters. Model IDs and scenarios do not change. Missing labels fall back to the event ID; duplicate labels remain distinguishable by ID. See [Russian](examples/order-labeled.ru.railway) and [English](examples/order-labeled.en.railway) examples. Legacy models remain valid; the new optional field requires a tool build supporting eventLabels.

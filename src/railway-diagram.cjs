@@ -14,6 +14,11 @@
  const esc=x=>xmlSafe(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const point=(x,y)=>[+x.toFixed(3),+y.toFixed(3)];
  const pair=t=>JSON.stringify([t.from,t.to].sort());
+ // Display metadata is authored, never guessed or used as event identity.
+ const eventLabel=(model,id)=>model.eventLabels&&Object.hasOwn(model.eventLabels,id)?model.eventLabels[id]:id;
+ const displayEvent=(model,id)=>{const label=eventLabel(model,id);return label===id?id:label+' ['+id+']';};
+ const stationLabel=(model,id)=>model.stations.find(s=>s.id===id)?.label??id;
+ const displayStation=(model,id)=>{const label=stationLabel(model,id);return label===id?id:label+' ['+id+']';};
  function baselinePlacement(model){
   const ranks=new Map([[model.initial,0]]),queue=[model.initial],out=new Map();
   for(const t of model.tracks){if(!out.has(t.from))out.set(t.from,[]);out.get(t.from).push(t.to);}
@@ -88,13 +93,13 @@
     x=mid;y=(sy+ey)/2+.75*offset-10;end=[ex,ey];prev=c2;points=[[sx,sy],c1,c2,end];
    }
    for(const [px,py] of points)include(px,py);
-   const label=parallel?t.id:t.on,short=label.length>24?label.slice(0,23)+'…':label;
+   const localized=eventLabel(model,t.on),label=parallel?(localized===t.on?t.id:t.id+' · '+localized):localized,short=label.length>24?label.slice(0,23)+'…':label;
    const fromRank=ranks.get(t.from),toRank=ranks.get(t.to);let arrow;
    if(fromRank!==undefined&&toRank!==undefined&&toRank<=fromRank){
     const dx=end[0]-prev[0],dy=end[1]-prev[1],n=Math.hypot(dx,dy);
     if(n>=14){const ux=dx/n,uy=dy/n,tip=point(end[0]-ux*5,end[1]-uy*5),base=point(tip[0]-ux*9,tip[1]-uy*9),p=point(base[0]-uy*5,base[1]+ux*5),q=point(base[0]+uy*5,base[1]-ux*5);arrow='M'+p.join(' ')+' L'+tip.join(' ')+' L'+q.join(' ');}
    }
-   return {...t,d,arrow,x,y,label:short,parallel};
+   return {...t,d,arrow,x,y,label:short,parallel,eventDisplay:displayEvent(model,t.on),fromDisplay:displayStation(model,t.from),toDisplay:displayStation(model,t.to)};
   });
   // Place each complete signal/label/glyph group against station bodies
   // and previously placed annotations, not just the nominal track midpoint.
@@ -201,7 +206,7 @@
    const stroke=candidate?c.red:counter?c.witness:current?c.current:active?c.visited:c.rail;
    const pathAttrs={fill:'none',stroke,'stroke-width':counter||current?5:active||candidate?4:3,'stroke-linejoin':'round','stroke-linecap':'round',...(candidate?{'stroke-dasharray':'7 4'}:{})};
    const kind=s?(s.green?'green':s.ambiguous?'ambiguous':'red'):'inactive',signalColor=s?(s.green?c.green:c.red):c.muted;
-   const parts=[node('title',{},[],t.id+' · '+t.from+' → '+t.to+' · '+t.on+' · '+JSON.stringify(t.when??{})),node('path',{d:t.d,class:'rp-rail',...pathAttrs})];
+   const parts=[node('title',{},[],t.id+' · '+t.fromDisplay+' → '+t.toDisplay+' · '+t.eventDisplay+' · '+JSON.stringify(t.when??{})),node('path',{d:t.d,class:'rp-rail',...pathAttrs})];
    if(t.arrow)parts.push(node('path',{d:t.arrow,class:'rp-arrow',...pathAttrs}));
    if(t.leader)parts.push(node('path',{class:'rp-label-leader',d:t.leader,fill:'none',stroke:c.muted,'stroke-width':1,'stroke-dasharray':'2 4','stroke-linecap':'round'}));
    // Signals carry form as well as colour: green circle, blocked square,
@@ -231,5 +236,5 @@
   const create=n=>{const e=doc.createElementNS(ns,n.tag);for(const [k,v] of Object.entries(n.attrs))e.setAttribute(k,xmlSafe(v));if(n.text!==undefined)e.textContent=xmlSafe(n.text);e.append(...n.children.map(create));return e;};
   for(const [k,v] of Object.entries(tree.attrs))if(k!=='xmlns')svg.setAttribute(k,xmlSafe(v));svg.replaceChildren(...tree.children.map(create));
  }
- return Object.freeze({buildGeometry,measureGeometry,frameFromTrace,scene,serialize,mount,themes});
+ return Object.freeze({buildGeometry,measureGeometry,eventLabel,displayEvent,stationLabel,displayStation,frameFromTrace,scene,serialize,mount,themes});
 });

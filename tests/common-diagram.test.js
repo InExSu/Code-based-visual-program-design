@@ -70,3 +70,18 @@ test("large models and cyclic graphs use deterministic bounded fallback",()=>{
  const start=performance.now(),a=diagram.buildGeometry(model),elapsed=performance.now()-start,b=diagram.buildGeometry(model,{optimize:false});
  assert.deepEqual(a,b);assert.equal(a.tracks.length,512);assert.ok(elapsed<5000,'bounded layout exceeded generous 5s budget: '+elapsed);
 });
+
+test("authored Russian and English event labels stay presentation-only, legacy falls back to IDs",()=>{
+ const original=read("order"),ru=read("order-labeled.ru"),en=read("order-labeled.en"),events=["reserve","paid","finish"];
+ for(const model of [ru,en]){
+  assert.deepEqual(model.initial(),original.initial());assert.deepEqual(model.replay(events),original.replay(events));assert.deepEqual(model.signals(model.initial()),original.signals(original.initial()));assert.deepEqual(model.check(),original.check());
+  const frame=diagram.frameFromTrace(model.initial(),[],0,model.signals(model.initial())),scene=diagram.scene(diagram.buildGeometry(model.model),frame);
+  assert.ok(walk(scene).some(n=>n.tag==="title"&&n.text.includes(diagram.displayEvent(model.model,"reserve"))));
+ }
+ assert.equal(diagram.displayEvent(ru.model,"reserve"),"Зарезервировать товар [reserve]");assert.equal(diagram.displayEvent(en.model,"reserve"),"Reserve stock [reserve]");assert.equal(diagram.displayEvent(original.model,"reserve"),"reserve");
+ assert.equal(diagram.displayStation(ru.model,"reserved"),"Товар зарезервирован [reserved]");
+ const source=JSON.parse(readFileSync(new URL("../examples/order.railway",import.meta.url),"utf8"));
+ for(const eventLabels of [[],{"unknown":"Незнакомое"},{"reserve":"  "},{"reserve":"x".repeat(129)},{"reserve":42},{"reserve":"Bad\nlabel"}])assert.throws(()=>parseRailway(JSON.stringify({...source,eventLabels})),/eventLabels|event label/);
+ const alias=parseRailway(JSON.stringify({...source,eventLabels:{reserve:"a",paid:"a"}}));assert.equal(diagram.displayEvent(alias.model,"reserve"),"a [reserve]");assert.equal(diagram.displayEvent(alias.model,"paid"),"a [paid]");
+ const hostile=parseRailway(JSON.stringify({...source,eventLabels:{reserve:"<script>alert(1)</script>"}}));assert.ok(renderSVG(hostile).includes("&lt;script"));
+});
