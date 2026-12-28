@@ -1,0 +1,94 @@
+{
+  "version": 1,
+  "name": "Обработка заказа",
+  "initial": "depot",
+  "stations": [
+    {
+      "id": "depot",
+      "label": "Депо: новый заказ"
+    },
+    {
+      "id": "reserved",
+      "label": "Товар зарезервирован"
+    },
+    {
+      "id": "paid",
+      "label": "Оплата получена"
+    },
+    {
+      "id": "cancelled",
+      "label": "Отмена",
+      "terminal": true
+    },
+    {
+      "id": "end",
+      "label": "Заказ завершён",
+      "terminal": true
+    }
+  ],
+  "domains": {
+    "paid": [
+      false,
+      true
+    ]
+  },
+  "initialData": {
+    "paid": false
+  },
+  "tracks": [
+    {
+      "id": "reserve",
+      "from": "depot",
+      "to": "reserved",
+      "on": "reserve",
+      "effect": "reserveStock"
+    },
+    {
+      "id": "cancelNew",
+      "from": "depot",
+      "to": "cancelled",
+      "on": "cancel"
+    },
+    {
+      "id": "paid",
+      "from": "reserved",
+      "to": "paid",
+      "on": "paid",
+      "set": {
+        "paid": true
+      }
+    },
+    {
+      "id": "cancelReserved",
+      "from": "reserved",
+      "to": "cancelled",
+      "on": "cancel",
+      "effect": "releaseStock"
+    },
+    {
+      "id": "finish",
+      "from": "paid",
+      "to": "end",
+      "on": "finish",
+      "when": {
+        "paid": true
+      },
+      "effect": "completeOrder"
+    }
+  ],
+  "forbidden": [
+    {
+      "name": "unpaidFinish",
+      "station": "end",
+      "when": {
+        "paid": false
+      }
+    }
+  ],
+  "eventLabels": {
+    "reserve": "Зарезервировать товар",
+    "paid": "Получить оплату",
+    "finish": "Завершить заказ",
+    "cancel": "Отменить заказ"
+  }
+}

@@ -15,17 +15,17 @@ export function renderRailway(railway,events=[]){
 </style>
 <body><h1>🚂 ${escape(model.name)}</h1><p>Фактическая трасса исполнителя · воспроизведение, не независимая симуляция</p>
 <div class="panel viewport">${initial}
-<p class="legend">Депо — начало · колокольчик — станция · флаг — конец · лук — условие · молния — действие · зелёный круг — разрешённый сигнал, красный квадрат — запрещённый, красный круг с рамкой — неоднозначный, серый пустой круг — не из текущей станции; золотой — текущий шаг/поезд, синий — пройденный путь.</p></div>
+<p class="legend">Депо — начало · колокольчик — станция · ? — развилка (больше одного исходящего рельса) · флаг — конец · лук — условие · зелёный круг — разрешённый сигнал, красный квадрат — запрещённый, красный круг с рамкой — неоднозначный, серый пустой круг — не из текущей станции; золотой — текущий шаг/поезд, синий — пройденный путь.</p></div>
 <div class="panel"><button id="prev" type="button">← Назад</button><button id="next" type="button">Вперёд →</button><button id="reset" type="button">Сначала</button><strong id="counter"></strong><pre id="details"></pre></div>
 <script>
 ${moduleSource}
-const frames=${scriptJSON(frames)},geometry=${scriptJSON(geometry)};let at=0;
+const frames=${scriptJSON(frames)},geometry=${scriptJSON(geometry)},model=${scriptJSON({stations:model.stations,eventLabels:model.eventLabels??{}})};let at=0;
 const select=id=>document.getElementById(id);
 function show(){
  const f=frames[at],map=select('railway-map');
  if(map)globalThis.RailwayDiagram.mount(map,globalThis.RailwayDiagram.scene(geometry,f,'light'));
  select('counter').textContent=at+' / '+(frames.length-1)+' · '+f.status+(f.attempt?' · '+f.attempt:'');
- select('details').textContent=JSON.stringify({step:at,status:f.status,event:f.label,track:f.attempt??null,candidates:f.candidates??[],from:f.from??null,to:f.to??null,station:f.state.station,data:f.state.data,effects:f.effects??[],signals:f.signals},null,2);
+ select('details').textContent=JSON.stringify({step:at,status:f.status,event:f.label,track:f.attempt??null,candidates:f.candidates??[],from:f.from??null,to:f.to??null,station:f.state.station,stationLabel:globalThis.RailwayDiagram.stationLabel(model,f.state.station),eventLabel:f.status==='initial'?null:globalThis.RailwayDiagram.eventLabel(model,f.label),data:f.state.data,effects:f.effects??[],signals:f.signals},null,2);
  select('prev').disabled=at===0;select('next').disabled=at===frames.length-1;
 }
 select('prev').onclick=()=>{at=Math.max(0,at-1);show()};select('next').onclick=()=>{at=Math.min(frames.length-1,at+1);show()};select('reset').onclick=()=>{at=0;show()};show();

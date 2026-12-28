@@ -12,8 +12,10 @@ const walk=n=>[n,...n.children.flatMap(walk)];
 test("common portable scene contains real provenance pictograms and exact initial SVG",()=>{
  const railway=read("order"),geometry=diagram.buildGeometry(railway.model),initial=railway.initial(),frame=diagram.frameFromTrace(initial,[],0,railway.signals(initial)),scene=diagram.scene(geometry,frame,"light"),all=walk(scene);
  assert.equal(renderSVG(railway),diagram.serialize(scene)+"\n");
- assert.deepEqual([...new Set(all.filter(n=>n.attrs["data-symbol"]).map(n=>n.attrs["data-symbol"]))].sort(),["action","depot","guard","station","terminal"]);
+ assert.deepEqual([...new Set(all.filter(n=>n.attrs["data-symbol"]).map(n=>n.attrs["data-symbol"]))].sort(),["decision","guard","station","terminal"]);
  assert.equal(all.filter(n=>n.attrs["data-symbol"]==="terminal").length,2);
+ assert.equal(all.filter(n=>n.attrs["data-symbol"]==="decision").length,2);assert.equal(all.filter(n=>n.attrs["data-symbol"]==="action").length,0);
+ assert.match(all.find(n=>n.attrs["data-track"]==="reserve").children.find(n=>n.tag==="title").text,/effect: reserveStock/);
  assert.equal(all.find(n=>n.attrs["data-track"]==="reserve").attrs["data-signal"],"green");
  assert.equal(all.find(n=>n.attrs["data-track"]==="finish").attrs["data-signal"],"inactive");
  assert.equal(all.find(n=>n.attrs["data-station"]==="depot").children.filter(n=>n.attrs.class==="rp-train").length,1);
@@ -69,4 +71,31 @@ test("large models and cyclic graphs use deterministic bounded fallback",()=>{
  const ids=Array.from({length:128},(_,i)=>'s'+i),tracks=Array.from({length:512},(_,i)=>({id:'e'+i,from:ids[i%128],to:ids[(i%128+1+Math.floor(i/128))%128],on:'event'+i})),model={initial:'s0',stations:ids.map(id=>({id,label:id})),tracks};
  const start=performance.now(),a=diagram.buildGeometry(model),elapsed=performance.now()-start,b=diagram.buildGeometry(model,{optimize:false});
  assert.deepEqual(a,b);assert.equal(a.tracks.length,512);assert.ok(elapsed<5000,'bounded layout exceeded generous 5s budget: '+elapsed);
+});
+
+test("authored Russian and English event labels stay presentation-only, legacy falls back to IDs",()=>{
+ const original=read("order"),ru=read("order-labeled.ru"),en=read("order-labeled.en"),events=["reserve","paid","finish"];
+ for(const model of [ru,en]){
+  assert.deepEqual(model.initial(),original.initial());assert.deepEqual(model.replay(events),original.replay(events));assert.deepEqual(model.signals(model.initial()),original.signals(original.initial()));assert.deepEqual(model.check(),original.check());
+  const frame=diagram.frameFromTrace(model.initial(),[],0,model.signals(model.initial())),scene=diagram.scene(diagram.buildGeometry(model.model),frame);
+  assert.ok(walk(scene).some(n=>n.tag==="title"&&n.text.includes(diagram.displayEvent(model.model,"reserve"))));
+ }
+ assert.equal(diagram.displayEvent(ru.model,"reserve"),"Зарезервировать товар [reserve]");assert.equal(diagram.displayEvent(en.model,"reserve"),"Reserve stock [reserve]");assert.equal(diagram.displayEvent(original.model,"reserve"),"reserve");
+ assert.equal(diagram.displayStation(ru.model,"reserved"),"Товар зарезервирован [reserved]");
+ const source=JSON.parse(readFileSync(new URL("../examples/order.railway",import.meta.url),"utf8"));
+ for(const eventLabels of [[],{"unknown":"Незнакомое"},{"reserve":"  "},{"reserve":"x".repeat(129)},{"reserve":42},{"reserve":"Bad\nlabel"}])assert.throws(()=>parseRailway(JSON.stringify({...source,eventLabels})),/eventLabels|event label/);
+ const alias=parseRailway(JSON.stringify({...source,eventLabels:{reserve:"a",paid:"a"}}));assert.equal(diagram.displayEvent(alias.model,"reserve"),"a [reserve]");assert.equal(diagram.displayEvent(alias.model,"paid"),"a [paid]");
+ const hostile=parseRailway(JSON.stringify({...source,eventLabels:{reserve:"<script>alert(1)</script>"}}));assert.ok(renderSVG(hostile).includes("&lt;script"));
+});
+
+test("station question glyph is structural outdegree, independent of active signals; no floating action glyph",()=>{
+ const source=JSON.parse(readFileSync(new URL("../examples/order.railway",import.meta.url),"utf8"));
+ source.tracks=source.tracks.filter(t=>t.id!=="cancelNew");
+ const railway=parseRailway(JSON.stringify(source)),g=diagram.buildGeometry(railway.model),a=railway.initial(),frame=diagram.frameFromTrace(a,[],0,railway.signals(a));
+ const tree=diagram.scene(g,frame,"dark"),all=walk(tree);
+ assert.equal(all.filter(n=>n.attrs["data-symbol"]==="depot").length,1);assert.equal(all.filter(n=>n.attrs["data-symbol"]==="decision").length,1);
+ assert.equal(all.filter(n=>n.attrs["data-symbol"]==="terminal").length,2);assert.equal(all.filter(n=>n.attrs["data-symbol"]==="action").length,0);
+ const q=all.find(n=>n.attrs["data-station"]==="reserved");assert.match(q.children.find(n=>n.tag==="title").text,/Развилка: 2/);
+ assert.equal(q.children.find(n=>n.attrs["data-symbol"]).attrs["data-symbol"],"decision");
+ assert.deepEqual(railway.dispatch(a,"reserve").effects,["reserveStock"]);
 });

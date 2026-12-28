@@ -27,7 +27,7 @@ const matches = (data, predicate) => Object.entries(predicate).every(([k,v]) => 
 
 /** JSON-compatible declarative source; model and renderer share exact station/track IDs. */
 function defineRailway(source) {
-  keys(source, ["version","name","initial","stations","domains","initialData","tracks","forbidden"], "model");
+  keys(source, ["version","name","initial","stations","domains","initialData","tracks","forbidden","eventLabels"], "model");
   ensure(source.version === 1, "Unsupported railway version");
   ensure(typeof source.name === "string" && source.name.length > 0, "Model name required");
   ensure(Array.isArray(source.stations) && source.stations.length > 0, "Stations required");
@@ -67,6 +67,15 @@ function defineRailway(source) {
     ensure(t.effect === undefined || isId(t.effect), "Invalid symbolic effect");
   }
   unique(source.tracks.map(t=>t.id), "track ID");
+  // Optional author metadata; does not enter dispatch, signals, BFS or keys.
+  if(source.eventLabels!==undefined){
+    ensure(plain(source.eventLabels), "eventLabels must be an object");
+    const events=new Set(source.tracks.map(t=>t.on));
+    ensure(Object.keys(source.eventLabels).length<=512,"Maximum 512 event labels");
+    for(const [id,label] of Object.entries(source.eventLabels))
+      ensure(isId(id)&&events.has(id)&&typeof label==="string"&&label.trim().length>0&&label.length<=128&&!/[\x00-\x1f\x7f]/.test(label),"Invalid event label: "+id);
+  }
+
   ensure(source.forbidden===undefined || Array.isArray(source.forbidden) && source.forbidden.length<=128, "Invalid forbidden rules");
   for (const rule of source.forbidden ?? []) {
     keys(rule, ["name","station","when"], "forbidden");
