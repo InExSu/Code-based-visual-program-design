@@ -6,7 +6,7 @@
 
 Это **репозиторий авторинга для ИИ-агентов**, не симулятор управления настоящей железной дорогой. Здесь развиваются язык ЖД, его контракт, скиллы, CLI, валидация, генерация и тесты. Отдельное расширение VS Code [DRAKON Railway, Petri & Model Checker](https://github.com/InExSu/VSCode-DRAKON-Railway-Petri-Model-Checker) отвечает за интерактивное рисование и проигрывание, сигналы, анализ и контрпримеры.
 
-Оба инструмента используют один формат **`*.railway.json` v1**. Модели, проверочные сценарии и семантика разрабатываются сначала здесь; расширение получает проверенный снимок исполнителя, а не вторую самостоятельно развиваемую реализацию. CLI и исходный SVG остаются полезны агентам без VS Code.
+Оба инструмента используют один JSON-контракт v1: рекомендуемый суффикс **`*.railway`**, совместимый **`*.railway.json`**. Это одинаковое содержимое, а не два языка. Старые пути не удалены; пара учебных файлов побайтно совпадает лишь для проверки совместимости. В собственном проекте ведите один авторитетный файл модели. Модели, проверочные сценарии и семантика разрабатываются сначала здесь; расширение получает проверенный снимок исполнителя, а не вторую самостоятельно развиваемую реализацию. CLI и исходный SVG остаются полезны агентам без VS Code.
 
 ![Железная дорога процесса заказа](examples/order.svg)
 
@@ -23,23 +23,23 @@ git -C railway-toolkit rev-parse HEAD
 
 **Готовый промпт для агента** (замените описание задачи и пути):
 
-> Прочитай `railway-toolkit/skills/railway-programming/SKILL.md` и `railway-toolkit/docs/contract.md` на зафиксированном SHA. Спроектируй обработку заказа: резерв, оплата, отмена; запрет завершения неоплаченного заказа. Сначала требования и `order.railway.json`, затем независимые ожидаемые сценарии happy/blocked/cancel и контрпример. Проверь конечные конфигурации и реально воспроизведи путь ошибки; исправляй исходную модель, не ослабляй инварианты. Когда `check` и `verify` успешно пройдут для рабочей модели, сгенерируй JS, проверь дрейф и parity. Не редактируй generated-код, не выполняй внешние эффекты. Сохрани модели, сценарии, ревизию, команды/результаты и недоказанное.
+> Прочитай `railway-toolkit/skills/railway-programming/SKILL.md` и `railway-toolkit/docs/contract.md` на зафиксированном SHA. Спроектируй обработку заказа: резерв, оплата, отмена; запрет завершения неоплаченного заказа. Сначала требования и `order.railway`, затем независимые ожидаемые сценарии happy/blocked/cancel и контрпример. Проверь конечные конфигурации и реально воспроизведи путь ошибки; исправляй исходную модель, не ослабляй инварианты. Когда `check` и `verify` успешно пройдут для рабочей модели, сгенерируй JS, проверь дрейф и parity. Не редактируй generated-код, не выполняй внешние эффекты. Сохрани модели, сценарии, ревизию, команды/результаты и недоказанное.
 
 **Первое задание для знакомства:** в каталоге `railway-toolkit` выполните:
 
 ```sh
 npm test
-node src/cli.js check examples/order.railway.json
-node src/cli.js verify examples/order.railway.json examples/order.scenarios.json
-node src/cli.js check examples/order-broken.railway.json
-node src/cli.js verify examples/order-broken.railway.json examples/order-broken.scenarios.json
-node src/cli.js generate examples/order.railway.json examples/order.generated.cjs
-node src/cli.js check-generated examples/order.railway.json examples/order.generated.cjs
+node src/cli.js check examples/order.railway
+node src/cli.js verify examples/order.railway examples/order.scenarios.json
+node src/cli.js check examples/order-broken.railway
+node src/cli.js verify examples/order-broken.railway examples/order-broken.scenarios.json
+node src/cli.js generate examples/order.railway examples/order.generated.cjs
+node src/cli.js check-generated examples/order.railway examples/order.generated.cjs
 ```
 
-Ожидается: рабочая модель — `pass`, 5 конфигураций и 2 проверенных сценария; учебная ошибка — `violation`, ненулевой exit и путь reserve → skip, затем её `verify` подтверждает ожидаемый контрпример; generated-файл совпадает побайтно. В совместимой сборке VS Code откройте любой пример через **Reopen Editor With… → DRAKON Preview — Railway Programming**, используйте события и «Анализ логики». Наличие этой функции в установленном Marketplace-выпуске 0.9.1 не предполагается.
+Ожидается: рабочая модель — `pass`, 5 конфигураций и 2 проверенных сценария; учебная ошибка — `violation`, ненулевой exit и путь reserve → skip, затем её `verify` подтверждает ожидаемый контрпример; generated-файл совпадает побайтно. При поддержке короткого суффикса в сборке VS Code файл `*.railway` откроется сразу в **DRAKON Preview — Railway Programming**. Для установленной 0.10.0 используйте прежний [examples/order.railway.json](examples/order.railway.json) через **Reopen Editor With… → DRAKON Preview — Railway Programming**. В следующей сборке короткий суффикс позволит назначить редактор только для ЖД-схем; обычные JSON не затрагиваются.
 
-**В существующем проекте:** оставьте рядом с кодом свои `*.railway.json`, независимые acceptance-сценарии и generated-артефакты, а toolkit держите отдельным закреплённым checkout. Запускайте его `src/cli.js` с путями к своим файлам, например `node railway-toolkit/src/cli.js check app/order.railway.json`. Не копируйте и не редактируйте вручную исполнитель ни в приложении, ни в расширении; для runtime используйте сгенерированный модуль и отдельно реализованные адаптеры эффектов. Схема остаётся источником истины; инварианты и проверочные результаты не заменяют интеграционные испытания.
+**В существующем проекте:** оставьте рядом с кодом свои `*.railway`, независимые acceptance-сценарии и generated-артефакты, а toolkit держите отдельным закреплённым checkout. Запускайте его `src/cli.js` с путями к своим файлам, например `node railway-toolkit/src/cli.js check app/order.railway`. Не копируйте и не редактируйте вручную исполнитель ни в приложении, ни в расширении; для runtime используйте сгенерированный модуль и отдельно реализованные адаптеры эффектов. Схема остаётся источником истины; инварианты и проверочные результаты не заменяют интеграционные испытания.
 
 ## Атрибуты
 
@@ -62,16 +62,16 @@ node src/cli.js check-generated examples/order.railway.json examples/order.gener
 
 ## Быстрый старт
 
-Нужен Node.js 18+; внешних зависимостей нет. Файл [order.railway.json](examples/order.railway.json) задаёт небольшую программу оформления заказа.
+Нужен Node.js 18+; внешних зависимостей нет. Файл [order.railway](examples/order.railway) задаёт небольшую программу оформления заказа.
 
 ```sh
 npm test
-node src/cli.js check examples/order.railway.json
-node src/cli.js run examples/order.railway.json reserve paid finish
-node src/cli.js verify examples/order.railway.json examples/order.scenarios.json
-node src/cli.js generate examples/order.railway.json examples/order.generated.cjs
-node src/cli.js check-generated examples/order.railway.json examples/order.generated.cjs
-node src/cli.js diagram examples/order.railway.json examples/order.svg
+node src/cli.js check examples/order.railway
+node src/cli.js run examples/order.railway reserve paid finish
+node src/cli.js verify examples/order.railway examples/order.scenarios.json
+node src/cli.js generate examples/order.railway examples/order.generated.cjs
+node src/cli.js check-generated examples/order.railway examples/order.generated.cjs
+node src/cli.js diagram examples/order.railway examples/order.svg
 npm run demo
 ```
 
@@ -107,7 +107,7 @@ console.log(move.next, move.effects)
 
 ## От модели к исполняемому JS
 
-Сначала опишите независимые ожидаемые маршруты в [order.scenarios.json](examples/order.scenarios.json). Команда `verify` сверяет начальное состояние, точный результат проверки и каждый шаг (событие, статус, ID переходов, данные, символические эффекты). [Учебная ошибочная модель](examples/order-broken.railway.json) и [её сценарий](examples/order-broken.scenarios.json) демонстрируют контрпример reserve → skip, заказ завершён без оплаты: `check` возвращает ненулевой код, а `verify` подтверждает именно ожидаемую ошибку. Это не успешная проверка модели.
+Сначала опишите независимые ожидаемые маршруты в [order.scenarios.json](examples/order.scenarios.json). Команда `verify` сверяет начальное состояние, точный результат проверки и каждый шаг (событие, статус, ID переходов, данные, символические эффекты). [Учебная ошибочная модель](examples/order-broken.railway) и [её сценарий](examples/order-broken.scenarios.json) демонстрируют контрпример reserve → skip, заказ завершён без оплаты: `check` возвращает ненулевой код, а `verify` подтверждает именно ожидаемую ошибку. Это не успешная проверка модели.
 
 `generate` создаёт детерминированный самостоятельный Node.js-модуль CommonJS с валидированной моделью и тем же runtime, а не ещё одну реализацию правил. [Пример результата](examples/order.generated.cjs) содержит хеши модели/движка. Использование: `const railway = require('./examples/order.generated.cjs')`. Не изменять generated-файлы вручную; `check-generated` ловит любое отличие исходной модели, runtime или артефакта. Варианты сценариев см. в [контракте](docs/contract.md#acceptance-and-generation).
 
@@ -122,7 +122,7 @@ BFS перечисляет достижимые пары «станция, да�
 - [AI-Agent-Skill-System-for-Software-Design](https://github.com/InExSu/AI-Agent-Skill-System-for-Software-Design) — методика проектирования и иерархических автоматов.
 - [DRAKON Railway, Petri & Model Checker](https://github.com/InExSu/VSCode-DRAKON-Railway-Petri-Model-Checker) — визуализация ДРАКОН, железных дорог и сетей Петри.
 
-Формат уже интегрирован в исходный код расширения: откройте файл `*.railway.json` через **Reopen Editor With… → DRAKON Preview — Railway Programming** в сборке, содержащей эту функцию. Публикация такого обновления Marketplace не подтверждается этой инструкцией. Канонический исполнитель `src/railway-engine.cjs` совпадает побайтно с историческим downstream-снимком [extension 3535aeae](https://github.com/InExSu/VSCode-DRAKON-Railway-Petri-Model-Checker/tree/3535aeae9f6f74892bdc94ba00c7b29cf3e9024f), включая строгий текстовый парсер (дубликаты JSON-ключей, точные целые, размер/глубина). `npm run check:downstream` сверяет pin; с явным локальным checkout можно сверить реальный Git-объект. [Порядок синхронизации и ограничения](docs/downstream-sync.md). Любое изменение семантики сначала в авторинге, затем точный снимок в расширении. Не подменять иерархические автоматы графом задач DAG и не объявлять разные модели изоморфными без определения семантики.
+JSON v1 поддерживается в редакторе Railway Programming. Короткий суффикс `*.railway` предназначен для следующей сборки расширения; установленная 0.10.0 открывает совместимый `*.railway.json` через **Reopen Editor With… → DRAKON Preview — Railway Programming**. CLI уже принимает оба суффикса (результаты и generated JS идентичны). Канонический исполнитель `src/railway-engine.cjs` совпадает побайтно с историческим downstream-снимком [extension 3535aeae](https://github.com/InExSu/VSCode-DRAKON-Railway-Petri-Model-Checker/tree/3535aeae9f6f74892bdc94ba00c7b29cf3e9024f), включая строгий текстовый парсер (дубликаты JSON-ключей, точные целые, размер/глубина). `npm run check:downstream` сверяет pin; с явным локальным checkout можно сверить реальный Git-объект. [Порядок синхронизации и ограничения](docs/downstream-sync.md). Любое изменение семантики сначала в авторинге, затем точный снимок в расширении. Не подменять иерархические автоматы графом задач DAG и не объявлять разные модели изоморфными без определения семантики.
 
 ## Безопасная замена старого прототипа
 
