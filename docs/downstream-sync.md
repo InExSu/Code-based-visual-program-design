@@ -4,9 +4,9 @@ Authoring lives in this repository. `src/railway-engine.cjs` is the authoritativ
 
 ## Current verified baseline
 
-- Downstream exact commit: [3535aeae9f6f74892bdc94ba00c7b29cf3e9024f](https://github.com/InExSu/VSCode-DRAKON-Railway-Petri-Model-Checker/tree/3535aeae9f6f74892bdc94ba00c7b29cf3e9024f).
+- Downstream exact commit: [a5212b91099af4a8295fd584e7eee8884da49610](https://github.com/InExSu/VSCode-DRAKON-Railway-Petri-Model-Checker/tree/a5212b91099af4a8295fd584e7eee8884da49610).
 - Downstream path: `media/railway-programming-engine.js`.
-- Canonical file and downstream committed bytes have SHA-256 `75ab8efb7521498bfc27f510f3fb32561c1dad177f92b31f17acb9bcf5492410`. MIT license is in this repository root, and the identical imported file retains its historical downstream header.
+- Canonical file and downstream committed bytes have SHA-256 `8198f09227933a4708e8e36b326acdf2e924a7fd0ce7c49093511f267b9d443d`. MIT license is in this repository root, and the identical imported file retains its historical downstream header.
 - `downstream-lock.json` records the verified snapshot, not an automatically fetched latest version.
 
 ```sh
@@ -26,4 +26,4 @@ The first sync command compares local canonical bytes to the pinned digest; it d
 
 No synchronization is performed automatically by the agent CLI. The authoring and viewer repositories retain independent histories and release decisions.
 
-The portable renderer `src/railway-diagram.cjs` is also authoritative here; downstream may copy its exact reviewed bytes under a separate documented commit/digest. It is presentation-only, unlike the semantic engine. Do not claim a renderer sync until the corresponding viewer snapshot has been verified; the current engine lock is unchanged.
+The portable renderer `src/railway-diagram.cjs` is also authoritative here; downstream may copy its exact reviewed bytes under a separate documented commit/digest. It is presentation-only, unlike the semantic engine. Do not claim a renderer sync until the corresponding viewer snapshot has been verified; The renderer bytes SHA-256 bb65bf6c529922dd97a605c08d89f6dc15a4b1d2f91b4dc434e4001ea9639be7 were verified at the same downstream commit.
