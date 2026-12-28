@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "initial": {"station":"depot","data":{"paid":false}},
+  "check": {"status":"pass","complete":true,"states":5,"edges":5,"endReached":true,"unreachable":[],"findings":[]},
+  "scenarios": [
+    {"id":"happy","trace":[
+      {"event":"reserve","status":"moved","from":"depot","to":"reserved","tracks":["reserve"],"data":{"paid":false},"effects":["reserveStock"]},
+      {"event":"paid","status":"moved","from":"reserved","to":"paid","tracks":["paid"],"data":{"paid":true},"effects":[]},
+      {"event":"finish","status":"moved","from":"paid","to":"end","tracks":["finish"],"data":{"paid":true},"effects":["completeOrder"]}
+    ]},
+    {"id":"blocked-and-cancel","trace":[
+      {"event":"finish","status":"blocked","from":"depot","to":"depot","tracks":[],"data":{"paid":false},"effects":[]},
+      {"event":"reserve","status":"moved","from":"depot","to":"reserved","tracks":["reserve"],"data":{"paid":false},"effects":["reserveStock"]},
+      {"event":"cancel","status":"moved","from":"reserved","to":"cancelled","tracks":["cancelReserved"],"data":{"paid":false},"effects":["releaseStock"]},
+      {"event":"paid","status":"blocked","from":"cancelled","to":"cancelled","tracks":[],"data":{"paid":false},"effects":[]}
+    ]}
+  ]
+}

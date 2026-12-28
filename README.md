@@ -10,6 +10,37 @@
 
 ![Железная дорога процесса заказа](examples/order.svg)
 
+## Как подключить ИИ-агента
+
+Скилл не требует специального магазина или установки плагина для агента. Дайте локальному или облачному кодеру доступ к этому репозиторию и вашему проекту, укажите конкретную проверенную ревизию инструментария и передайте промпт ниже. Например:
+
+```sh
+git clone https://github.com/InExSu/Code-based-visual-program-design.git railway-toolkit
+git -C railway-toolkit rev-parse HEAD
+# Зафиксируйте полученный проверенный SHA в инструкции проекта.
+# При следующем запуске: git -C railway-toolkit checkout --detach <проверенный-SHA>
+```
+
+**Готовый промпт для агента** (замените описание задачи и пути):
+
+> Прочитай `railway-toolkit/skills/railway-programming/SKILL.md` и `railway-toolkit/docs/contract.md` на зафиксированном SHA. Спроектируй обработку заказа: резерв, оплата, отмена; запрет завершения неоплаченного заказа. Сначала требования и `order.railway.json`, затем независимые ожидаемые сценарии happy/blocked/cancel и контрпример. Проверь конечные конфигурации и реально воспроизведи путь ошибки; исправляй исходную модель, не ослабляй инварианты. Когда `check` и `verify` успешно пройдут для рабочей модели, сгенерируй JS, проверь дрейф и parity. Не редактируй generated-код, не выполняй внешние эффекты. Сохрани модели, сценарии, ревизию, команды/результаты и недоказанное.
+
+**Первое задание для знакомства:** в каталоге `railway-toolkit` выполните:
+
+```sh
+npm test
+node src/cli.js check examples/order.railway.json
+node src/cli.js verify examples/order.railway.json examples/order.scenarios.json
+node src/cli.js check examples/order-broken.railway.json
+node src/cli.js verify examples/order-broken.railway.json examples/order-broken.scenarios.json
+node src/cli.js generate examples/order.railway.json examples/order.generated.cjs
+node src/cli.js check-generated examples/order.railway.json examples/order.generated.cjs
+```
+
+Ожидается: рабочая модель — `pass`, 5 конфигураций и 2 проверенных сценария; учебная ошибка — `violation`, ненулевой exit и путь reserve → skip, затем её `verify` подтверждает ожидаемый контрпример; generated-файл совпадает побайтно. В совместимой сборке VS Code откройте любой пример через **Reopen Editor With… → DRAKON Preview — Railway Programming**, используйте события и «Анализ логики». Наличие этой функции в установленном Marketplace-выпуске 0.9.1 не предполагается.
+
+**В существующем проекте:** оставьте рядом с кодом свои `*.railway.json`, независимые acceptance-сценарии и generated-артефакты, а toolkit держите отдельным закреплённым checkout. Запускайте его `src/cli.js` с путями к своим файлам, например `node railway-toolkit/src/cli.js check app/order.railway.json`. Не копируйте и не редактируйте вручную исполнитель ни в приложении, ни в расширении; для runtime используйте сгенерированный модуль и отдельно реализованные адаптеры эффектов. Схема остаётся источником истины; инварианты и проверочные результаты не заменяют интеграционные испытания.
+
 ## Атрибуты
 
 | Железная дорога | Программа | v0.1 |
@@ -37,6 +68,9 @@
 npm test
 node src/cli.js check examples/order.railway.json
 node src/cli.js run examples/order.railway.json reserve paid finish
+node src/cli.js verify examples/order.railway.json examples/order.scenarios.json
+node src/cli.js generate examples/order.railway.json examples/order.generated.cjs
+node src/cli.js check-generated examples/order.railway.json examples/order.generated.cjs
 node src/cli.js diagram examples/order.railway.json examples/order.svg
 npm run demo
 ```
@@ -71,6 +105,12 @@ console.log(move.next, move.effects)
 
 Движок возвращает **имена эффектов**, а не вызывает внешние сервисы. Программное окружение отвечает за выполнение эффекта, идемпотентность и фиксацию результата; пока эти механизмы не реализованы. Если разрешённых путей ноль или больше одного, переход блокируется без эффектов.
 
+## От модели к исполняемому JS
+
+Сначала опишите независимые ожидаемые маршруты в [order.scenarios.json](examples/order.scenarios.json). Команда `verify` сверяет начальное состояние, точный результат проверки и каждый шаг (событие, статус, ID переходов, данные, символические эффекты). [Учебная ошибочная модель](examples/order-broken.railway.json) и [её сценарий](examples/order-broken.scenarios.json) демонстрируют контрпример reserve → skip, заказ завершён без оплаты: `check` возвращает ненулевой код, а `verify` подтверждает именно ожидаемую ошибку. Это не успешная проверка модели.
+
+`generate` создаёт детерминированный самостоятельный Node.js-модуль CommonJS с валидированной моделью и тем же runtime, а не ещё одну реализацию правил. [Пример результата](examples/order.generated.cjs) содержит хеши модели/движка. Использование: `const railway = require('./examples/order.generated.cjs')`. Не изменять generated-файлы вручную; `check-generated` ловит любое отличие исходной модели, runtime или артефакта. Варианты сценариев см. в [контракте](docs/contract.md#acceptance-and-generation).
+
 ## Математическая проверка
 
 BFS перечисляет достижимые пары «станция, данные» по разрешённым событиям. Модель проверяется на достижимые тупики, неоднозначность и явно запрещённые состояния. При нарушении выдаётся маршрут событий/рельсов, на котором оно возникло. При исчерпании лимита — `incomplete`, не доказательство. Неиспользуемые станции сообщаются отдельно.
@@ -82,10 +122,10 @@ BFS перечисляет достижимые пары «станция, да�
 - [AI-Agent-Skill-System-for-Software-Design](https://github.com/InExSu/AI-Agent-Skill-System-for-Software-Design) — методика проектирования и иерархических автоматов.
 - [DRAKON Railway, Petri & Model Checker](https://github.com/InExSu/VSCode-DRAKON-Railway-Petri-Model-Checker) — визуализация ДРАКОН, железных дорог и сетей Петри.
 
-Формат уже интегрирован в исходный код расширения: откройте файл `*.railway.json` через **Reopen Editor With… → DRAKON Preview — Railway Programming** в сборке, содержащей эту функцию. Публикация такого обновления Marketplace не подтверждается этой инструкцией. Исторический downstream-снимок исполнителя: [extension 3535aeae](https://github.com/InExSu/VSCode-DRAKON-Railway-Petri-Model-Checker/tree/3535aeae9f6f74892bdc94ba00c7b29cf3e9024f), файл `media/railway-programming-engine.js`. Он содержит строгий текстовый парсер и улучшения, которых ещё нет в прежнем авторинговом исполнителе. Следующий шаг здесь — вернуть эти изменения и зафиксировать проверку совместимости/дрейфа. После этого любые изменения семантики должны идти из этого репозитория в расширение через явно привязанный commit и digest, с тестами совместимости. Не поддерживать две независимые реализации. Не подменять иерархические автоматы графом задач DAG и не объявлять разные модели изоморфными без определения семантики.
+Формат уже интегрирован в исходный код расширения: откройте файл `*.railway.json` через **Reopen Editor With… → DRAKON Preview — Railway Programming** в сборке, содержащей эту функцию. Публикация такого обновления Marketplace не подтверждается этой инструкцией. Канонический исполнитель `src/railway-engine.cjs` совпадает побайтно с историческим downstream-снимком [extension 3535aeae](https://github.com/InExSu/VSCode-DRAKON-Railway-Petri-Model-Checker/tree/3535aeae9f6f74892bdc94ba00c7b29cf3e9024f), включая строгий текстовый парсер (дубликаты JSON-ключей, точные целые, размер/глубина). `npm run check:downstream` сверяет pin; с явным локальным checkout можно сверить реальный Git-объект. [Порядок синхронизации и ограничения](docs/downstream-sync.md). Любое изменение семантики сначала в авторинге, затем точный снимок в расширении. Не подменять иерархические автоматы графом задач DAG и не объявлять разные модели изоморфными без определения семантики.
 
 ## Безопасная замена старого прототипа
 
 Старый DAG/dharma сохранён на ветке [legacy/dharma-dag-2026-12-27](https://github.com/InExSu/Code-based-visual-program-design/tree/legacy/dharma-dag-2026-12-27), исходный коммит `c0052a6c`. История Git сохранена. Новый исходный каталог не содержит старых генераторов и node_modules.
 
-Статус авторинга: прототип v0.1.0, Node-тесты и CLI/изолированный DOM-проигрыватель. Исходный код расширения поддерживает интерактивный профиль; фактическое наличие этой функции в установленном Marketplace-выпуске проверяется отдельно. Иерархия, несколько поездов, ресурсные блокировки, гарантии живости и генерация исполняемого кода на других языках пока не реализованы.
+Статус авторинга: профиль v1, строгий парсер, CLI/изолированный DOM-проигрыватель, проверка сценариев, детерминированная генерация CommonJS и проверка дрейфа. Исходный код расширения поддерживает интерактивный профиль; фактическое наличие этой функции в установленном Marketplace-выпуске проверяется отдельно. Иерархия, несколько поездов, ресурсные блокировки, гарантии живости и генерация исполняемого кода на других языках пока не реализованы.

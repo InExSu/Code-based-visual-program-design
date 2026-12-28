@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "initial": {"station":"depot","data":{"paid":false}},
+  "check": {
+    "status":"violation","complete":true,"states":6,"edges":6,"endReached":true,"unreachable":[],
+    "findings":[
+      {"type":"forbidden","name":"unpaidFinish","state":{"station":"end","data":{"paid":false}},"path":[
+        {"event":"reserve","status":"moved","from":"depot","to":"reserved","tracks":["reserve"],"data":{"paid":false},"effects":["reserveStock"]},
+        {"event":"skip","status":"moved","from":"reserved","to":"end","tracks":["bad"],"data":{"paid":false},"effects":[]}
+      ]}
+    ]
+  },
+  "scenarios":[
+    {"id":"reproduce-unpaid-finish","trace":[
+      {"event":"reserve","status":"moved","from":"depot","to":"reserved","tracks":["reserve"],"data":{"paid":false},"effects":["reserveStock"]},
+      {"event":"skip","status":"moved","from":"reserved","to":"end","tracks":["bad"],"data":{"paid":false},"effects":[]}
+    ]}
+  ]
+}
