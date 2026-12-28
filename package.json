@@ -6,6 +6,7 @@
   "exports": "./src/railway.js",
   "scripts": {
     "test": "node --test tests/*.test.js",
+    "check:downstream": "node scripts/check-downstream.mjs",
     "demo": "node src/cli.js render examples/order.railway.json demo.html reserve paid finish"
   },
   "engines": { "node": ">=18" },
