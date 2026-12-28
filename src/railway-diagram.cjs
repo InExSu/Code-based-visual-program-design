@@ -43,7 +43,6 @@
    }
    for(const [px,py] of points)include(px,py);
    const label=parallel?t.id:t.on,short=label.length>24?label.slice(0,23)+'…':label;
-   include(x-48,y-20);include(x+Math.max(180,short.length*8),y+20);
    const fromRank=ranks.get(t.from),toRank=ranks.get(t.to);let arrow;
    if(fromRank!==undefined&&toRank!==undefined&&toRank<=fromRank){
     const dx=end[0]-prev[0],dy=end[1]-prev[1],n=Math.hypot(dx,dy);
@@ -51,6 +50,28 @@
    }
    return {...t,d,arrow,x,y,label:short,parallel};
   });
+  // Place each complete signal/label/glyph group against station bodies
+  // and previously placed annotations, not just the nominal track midpoint.
+  // Keep the path itself intact; a thin dashed leader distinguishes a moved
+  // annotation from actual rails. Bounds are conservative for system fonts.
+  const occupied=stationGeometry.map(s=>({x:s.x-5,y:s.y-5,w:W+10,h:H+10}));
+  const overlaps=(a,b)=>a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;
+  for(const t of tracks){
+   const anchor={x:t.x,y:t.y},guard=Object.keys(t.when??{}).length>0,action=Object.keys(t.set??{}).length>0||!!t.effect;
+   const padLeft=action?62:guard?38:9,padRight=15+t.label.length*10;
+   const box=(x,y)=>({x:x-padLeft,y:y-24,w:padLeft+padRight,h:34});
+   const fits=b=>!occupied.some(o=>overlaps(o,b));
+   // Center the annotation group around the geometric anchor, then explore
+   // compact offsets. Each candidate has a deterministic priority.
+   const centerShift=(padLeft-padRight)/2, candidates=[];
+   for(const dy of [0,-30,30,-60,60,-90,90,-120,120,-150,150,-180,180])for(const dx of [0,-32,32,-64,64])candidates.push({x:anchor.x+centerShift+dx,y:anchor.y+dy,cost:Math.abs(centerShift+dx)+Math.abs(dy)*1.4});
+   candidates.sort((a,b)=>a.cost-b.cost);
+   let position=candidates.find(c=>fits(box(c.x,c.y)));
+   if(!position){const y=Math.max(bottom,...occupied.map(o=>o.y+o.h))+40;position={x:anchor.x+centerShift,y};}
+   t.x=position.x;t.y=position.y;const bounds=box(t.x,t.y);t.annotation=bounds;
+   if(Math.hypot(t.x-anchor.x,t.y-anchor.y)>18)t.leader='M'+point(anchor.x,anchor.y+10).join(' ')+' L'+point(t.x,t.y-5).join(' ');
+   occupied.push(bounds);include(bounds.x,bounds.y);include(bounds.x+bounds.w,bounds.y+bounds.h);
+  }
   left=Math.floor(left-24);top=Math.floor(top-24);right=Math.ceil(right+24);bottom=Math.ceil(bottom+24);
   return {initial:model.initial,stations:stationGeometry,tracks,box:[left,top,right-left,bottom-top]};
  }
@@ -85,6 +106,7 @@
    const kind=s?(s.green?'green':s.ambiguous?'ambiguous':'red'):'inactive',signalColor=s?(s.green?c.green:c.red):c.muted;
    const parts=[node('title',{},[],t.id+' · '+t.from+' → '+t.to+' · '+t.on+' · '+JSON.stringify(t.when??{})),node('path',{d:t.d,class:'rp-rail',...pathAttrs})];
    if(t.arrow)parts.push(node('path',{d:t.arrow,class:'rp-arrow',...pathAttrs}));
+   if(t.leader)parts.push(node('path',{class:'rp-label-leader',d:t.leader,fill:'none',stroke:c.muted,'stroke-width':1,'stroke-dasharray':'2 4','stroke-linecap':'round'}));
    // Signals carry form as well as colour: green circle, blocked square,
    // ambiguous outlined circle, inactive hollow circle.
    if(kind==='red')parts.push(node('rect',{class:'rp-signal',x:t.x-5,y:t.y-10,width:10,height:10,rx:1,fill:signalColor,stroke:c.bg,'stroke-width':1}));

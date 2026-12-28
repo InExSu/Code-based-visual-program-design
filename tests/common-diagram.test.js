@@ -33,3 +33,22 @@ test("same geometry in both themes; exact counterexample SVG and final frame fro
  try{const file=join(dir,"witness.svg"),r=spawnSync(process.execPath,["src/cli.js","diagram","examples/order-broken.railway",file,"--counterexample","0"],{encoding:"utf8"});assert.equal(r.status,0,r.stderr);assert.equal(readFileSync(file,"utf8"),renderSVG(railway,events,witness));}
  finally{rmSync(dir,{recursive:true,force:true});}
 });
+
+test("complete track annotation groups clear every station and each other, including parallel tracks and self-loops",()=>{
+ const models=["order","order-broken"].map(n=>read(n).model);
+ const dense=structuredClone(models[0]);dense.tracks.push(
+  {id:"longParallelPath",from:"reserved",to:"paid",on:"another",when:{paid:false},set:{paid:true}},
+  {id:"secondLoop",from:"reserved",to:"reserved",on:"wait",when:{paid:false}},
+  {id:"firstLoop",from:"reserved",to:"reserved",on:"pause",effect:"wait"});
+ models.push(dense);
+ const overlaps=(a,b)=>a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;
+ for(const model of models){
+  const g=diagram.buildGeometry(model),boxes=g.stations.map(s=>({x:s.x-5,y:s.y-5,w:200,h:66}));
+  assert.deepEqual(g.tracks.map(t=>t.id),model.tracks.map(t=>t.id));
+  for(const t of g.tracks){
+   assert.ok(!boxes.some(b=>overlaps(b,t.annotation)),t.id+" annotation collision");boxes.push(t.annotation);
+   assert.ok(t.annotation.x>=g.box[0]&&t.annotation.y>=g.box[1]&&t.annotation.x+t.annotation.w<=g.box[0]+g.box[2]&&t.annotation.y+t.annotation.h<=g.box[1]+g.box[3]);
+  }
+  assert.equal(new Set(g.tracks.map(t=>t.d)).size,g.tracks.length);
+ }
+});
