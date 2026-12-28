@@ -84,3 +84,26 @@ test("real CLI verification, expected failing check, deterministic generation an
     assert.equal(cli("check-generated","examples/order-broken.railway.json",output).status,1);
   }finally{rmSync(dir,{recursive:true,force:true});}
 });
+
+test("preferred .railway and legacy .railway.json are exactly equivalent in every CLI entry",()=>{
+  const dir=mkdtempSync(join(tmpdir(),"railway-suffix-"));
+  try{
+    for(const [name,status] of [["order",0],["order-broken",1]]){
+      const short="examples/"+name+".railway",legacy=short+".json",scenario="examples/"+name+".scenarios.json";
+      assert.deepEqual(readFileSync(short),readFileSync(legacy));
+      const a=cli("check",short),b=cli("check",legacy);
+      assert.equal(a.status,status);assert.equal(b.status,status);assert.equal(a.stdout,b.stdout);
+      for(const args of [["run","reserve","paid","finish"],["verify",scenario]]){
+        const [command,...rest]=args,u=cli(command,short,...rest),v=cli(command,legacy,...rest);
+        assert.equal(u.status,0);assert.equal(v.status,0);assert.equal(u.stdout,v.stdout);
+      }
+      for(const [command,suffix,events] of [["generate",".cjs",[]],["diagram",".svg",[]],["render",".html",["reserve","paid","finish"]]]){
+        const one=join(dir,name+"-short"+suffix),two=join(dir,name+"-legacy"+suffix);
+        assert.equal(cli(command,short,one,...events).status,0);assert.equal(cli(command,legacy,two,...events).status,0);
+        assert.deepEqual(readFileSync(one),readFileSync(two));
+        if(command==="generate"){assert.equal(cli("check-generated",short,two).status,0);assert.equal(cli("check-generated",legacy,one).status,0);}
+      }
+    }
+    assert.equal(cli("check-generated","examples/order.railway","examples/order.generated.cjs").status,0);
+  }finally{rmSync(dir,{recursive:true,force:true});}
+});

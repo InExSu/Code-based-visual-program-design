@@ -1,6 +1,6 @@
 # Canonical language / downstream viewer
 
-Authoring lives in this repository. `src/railway-engine.cjs` is the authoritative portable runtime, `src/railway.js` its ESM entry. The extension [DRAKON Railway, Petri & Model Checker](https://github.com/InExSu/VSCode-DRAKON-Railway-Petri-Model-Checker) is the downstream viewer, not another semantic authority. The model contract is `*.railway.json` v1.
+Authoring lives in this repository. `src/railway-engine.cjs` is the authoritative portable runtime, `src/railway.js` its ESM entry. The extension [DRAKON Railway, Petri & Model Checker](https://github.com/InExSu/VSCode-DRAKON-Railway-Petri-Model-Checker) is the downstream viewer, not another semantic authority. The model contract is JSON v1, with preferred `*.railway` and compatible `*.railway.json` suffixes; the choice of suffix does not change the runtime semantics.
 
 ## Current verified baseline
 

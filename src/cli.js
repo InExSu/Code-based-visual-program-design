@@ -13,7 +13,7 @@ function readText(file){
   return value;
 }
 try {
-  if(!file || !["check","run","render","diagram","verify","generate","check-generated"].includes(command)) throw Error("Usage: node src/cli.js check|run|render|diagram|verify|generate|check-generated model.railway.json [output/scenario file] [events...]");
+  if(!file || !["check","run","render","diagram","verify","generate","check-generated"].includes(command)) throw Error("Usage: node src/cli.js check|run|render|diagram|verify|generate|check-generated model.railway (legacy model.railway.json) [output/scenario file] [events...]");
   const source=readText(file),railway=parseRailway(source);
   if(command==="check"){
     if(args.length)throw Error("check takes no additional arguments");
